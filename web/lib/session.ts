@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { coreApiUrl } from "./core-api";
 import { isRole, type Role } from "./roles";
 import { configured, supabase } from "./supabase";
 
@@ -13,7 +14,7 @@ export const requireUser = cache(async (): Promise<User> => {
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/signin");
   const { data: { session } } = await db.auth.getSession();
-  const res = await fetch(`${process.env.CORE_API_URL}/me`, {
+  const res = await fetch(coreApiUrl("/me"), {
     headers: { authorization: `Bearer ${session?.access_token}` },
     cache: "no-store",
   });

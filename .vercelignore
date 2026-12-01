@@ -1,0 +1,11 @@
+.env*
+!.env.example
+.git
+.github
+.vercel
+docs
+supabase
+**/node_modules
+**/.next
+**/*.tsbuildinfo
+

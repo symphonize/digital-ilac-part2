@@ -1,5 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { coreApiUrl } from "./core-api";
 import { supabase } from "./supabase";
 
 export type Failure = { error: string; fields?: string[] };
@@ -8,7 +9,7 @@ export type Failure = { error: string; fields?: string[] };
 export async function call<T>(name: string, args: object = {}): Promise<{ data: T } | Failure> {
   const { data: { session } } = await (await supabase()).auth.getSession();
   if (!session) redirect("/signin");
-  const res = await fetch(`${process.env.CORE_API_URL}/rpc/${name}`, {
+  const res = await fetch(coreApiUrl(`/rpc/${name}`), {
     method: "POST",
     headers: { authorization: `Bearer ${session.access_token}`, "content-type": "application/json" },
     body: JSON.stringify(args),
