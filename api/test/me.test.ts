@@ -5,7 +5,7 @@ import { createApp } from "../src/app.js";
 
 function fake(user: object | null, profile: object | null, fail = false) {
   return () => ({
-    auth: { getUser: async () => ({ data: { user }, error: user ? null : new Error("bad token") }) },
+    auth: { getClaims: async () => ({ data: user ? { claims: { sub: "1" } } : null, error: user ? null : new Error("bad token") }) },
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: profile, error: fail ? new Error("secret detail") : null }) }) }) }),
   }) as unknown as SupabaseClient;
 }

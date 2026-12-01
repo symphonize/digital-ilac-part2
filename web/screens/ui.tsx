@@ -17,23 +17,25 @@ export async function words() {
   };
 }
 
-const TONE: Record<string, string> = { verified: "ok", active: "ok", done: "ok", received: "info", separate: "info", review: "warn", open: "warn", draft: "warn", returned: "warn", pending: "warn", rejected: "bad", linked: "bad" };
+const TONE: Record<string, string> = { verified: "ok", active: "ok", done: "ok", received: "info", separate: "info", review: "warn", open: "warn", draft: "warn", returned: "warn", pending: "warn", rejected: "bad", linked: "bad", submitted: "info", acknowledged: "info", decided: "info", closure_requested: "warn", closed: "ok",
+  referred: "info", offered: "warn", accepted: "info", joined: "ok", declined: "bad", not_joined: "bad", enrolled: "info", attended: "info", completed: "ok", absent: "bad", awaiting_approval: "warn", authorised: "ok", sent_back: "warn", departed: "info" };
 
 export const Chip = ({ value, label }: { value: string; label: string }) => <span className={`chip chip-${TONE[value] ?? "plain"}`}>{label}</span>;
 
 export function Field({ name, label, required, children, type = "text", wide, ...input }: React.InputHTMLAttributes<HTMLInputElement> & { name: string; label: string; wide?: boolean }) {
+  const id = input.id ?? name; // several forms on one page pass their own
   return (
     <div className={wide ? "field wide" : "field"}>
-      <label htmlFor={name}>{label}{required && <span aria-hidden="true" className="req"> *</span>}</label>
-      {children ?? <input id={name} name={name} type={type} required={required} className="input" {...input} />}
+      <label htmlFor={id}>{label}{required && <span aria-hidden="true" className="req"> *</span>}</label>
+      {children ?? <input name={name} type={type} required={required} className="input" {...input} id={id} />}
     </div>
   );
 }
 
-export function Select({ name, label, options, required, blank, defaultValue }: { name: string; label: string; options: [string, string][]; required?: boolean; blank?: boolean; defaultValue?: string }) {
+export function Select({ name, label, options, required, blank, defaultValue, id = name }: { name: string; label: string; options: [string, string][]; required?: boolean; blank?: boolean; defaultValue?: string; id?: string }) {
   return (
-    <Field name={name} label={label} required={required}>
-      <select id={name} name={name} required={required} className="input" defaultValue={defaultValue}>
+    <Field name={name} id={id} label={label} required={required}>
+      <select id={id} name={name} required={required} className="input" defaultValue={defaultValue}>
         {blank && <option value="">—</option>}
         {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
       </select>

@@ -61,13 +61,11 @@ test("permissions, centre and input are checked when the record arrives", async 
 
 test("new capture rules apply after approval, and the refused record can be completed and sent", async () => {
   await call(ADMIN, "propose_field_config", { required: ["activity", "notes"] });
-  const draft = (await call<any[]>(DISTRICT, "list_config")).find((c) => c.key === "field" && c.status === "draft");
-  await call(DISTRICT, "decide_config", { config_id: draft.id, decision: "active", reason: "Notes needed" });
   const late = record({ kind: "visit" });
   await assert.rejects(call(REG, "submit_field_record", late), /missing_fields:notes/);
   assert.equal((await call(REG, "submit_field_record", { ...late, notes: "Checked shelter" })).status, "recorded");
   const versions = await call<any[]>(ADMIN, "list_config");
-  assert.equal(versions.filter((c) => c.status === "active").length, 2);
+  assert.deepEqual(versions.filter((c) => c.status === "active").map((c) => c.key).sort(), ["field", "intake", "milestone", "referral", "report", "trip"]);
 });
 
 test("a worker asks for a correction and only a supervisor applies it", async () => {

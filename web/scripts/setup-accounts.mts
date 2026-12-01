@@ -1,6 +1,7 @@
 // Creates (or updates) the centres and the 13 sign-in accounts. Safe to run again.
 import { createClient } from "@supabase/supabase-js";
 import { ACCOUNTS, CENTRES, emailFor } from "../lib/accounts.ts";
+import { loadSources } from "./knowledge.mjs";
 
 const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key, QUICK_SIGNIN_PASSWORD: password } = process.env;
 if (!url || !key || !password || password.length < 16) {
@@ -12,14 +13,14 @@ const check = <T extends { error: unknown }>(r: T) => { if (r.error) throw r.err
 check(await db.from("centres").upsert(CENTRES));
 const existing = check(await db.auth.admin.listUsers({ perPage: 1000 })).data.users;
 for (const a of ACCOUNTS) {
-  const email = emailFor(a.role);
+  const email = emailFor(a.id);
   const found = existing.find((u) => u.email === email);
   const user = found
     ? check(await db.auth.admin.updateUserById(found.id, { password })).data.user
     : check(await db.auth.admin.createUser({ email, password, email_confirm: true })).data.user;
   const district = CENTRES.find((c) => c.code === a.centre)!.district;
-  check(await db.from("profiles").upsert({ id: user!.id, role: a.role, name_en: a.en, name_te: a.te, centre_code: a.centre, district }));
-  console.log("ready", a.role);
+  check(await db.from("profiles").upsert({ id: user!.id, role: a.role, name_en: a.en, name_te: a.te, centre_code: a.centre, district, department: a.role === "department" ? "labour" : null }));
+  console.log("ready", a.id);
 }
 
 // The worker account's own register entry, so the worker sees a profile and the desk can find an existing person.
@@ -44,3 +45,88 @@ check(await db.from("worksites").upsert([
   { centre_code: "S12", name: "Municipal School Building", employer: "Amaravati Infra Works", address: "Tadepalli, Guntur District" },
 ], { onConflict: "centre_code,name", ignoreDuplicates: true }));
 console.log("ready worksites");
+
+// One referral already past its due date, so pendency and escalation can be worked on from the start.
+const existing_referrals = check(await db.from("referrals").select("id").limit(1)).data!;
+if (!existing_referrals.length) {
+  const person = check(await db.from("persons").select("id, ref, name_en").eq("user_id", worker.id).single()).data!;
+  const day = 86_400_000;
+  const started = new Date(Date.now() - 20 * day);
+  const referral = check(await db.from("referrals").insert({
+    centre_code: "S12", person_id: person.id, person_ref: person.ref, person_name: person.name_en, department: "labour",
+    scheme: "Construction worker accident relief", need: "Relief application after a worksite injury", status: "acknowledged",
+    clock_start: started.toISOString(), sla_days: 15, due_at: new Date(started.getTime() + 15 * day).toISOString(),
+    ack_reference: "LAB/GNT/1043", acknowledged_at: new Date(started.getTime() + 2 * day).toISOString(), created_at: started.toISOString(),
+  }).select("id").single()).data!;
+  check(await db.from("referral_events").insert([
+    { referral_id: referral.id, at: started.toISOString(), action: "created", note: "Construction worker accident relief", by_name: "Bathula Naveen Kumar", by_role: "facilitation" },
+    { referral_id: referral.id, at: new Date(started.getTime() + 2 * day).toISOString(), action: "acknowledged", note: "LAB/GNT/1043", by_name: "Peddinti Rajani", by_role: "department" },
+  ]));
+  console.log("ready overdue referral");
+}
+
+
+// Starting employer (linked to the employer account), vacancy, job mela and training batch.
+const employer = check(await db.from("profiles").select("id").eq("role", "employer").single()).data!;
+let org = check(await db.from("employers").select("id").eq("user_id", employer.id).maybeSingle()).data;
+if (!org) {
+  org = check(await db.from("employers").upsert({
+    centre_code: "S12", user_id: employer.id, name: "Sri Venkateswara Constructions", contact: "Site office", industry: "Construction", verified: true,
+  }, { onConflict: "centre_code,name" }).select("id").single()).data!;
+  console.log("ready employer");
+}
+const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+if (!check(await db.from("vacancies").select("id").limit(1)).data!.length) {
+  const site = check(await db.from("worksites").select("id").eq("centre_code", "S12").eq("name", "Capital Works Block C").single()).data!;
+  const vacancy = check(await db.from("vacancies").insert({
+    centre_code: "S12", employer_id: org.id, worksite_id: site.id, job_role: "Mason", skills: "Brick and block work",
+    wage: "₹750 per day", location: "Mandadam Road, Mangalagiri", positions: 5,
+  }).select("id").single()).data!;
+  check(await db.from("job_events").upsert({ centre_code: "S12", name: "Mangalagiri Construction Job Mela", held_on: inDays(3), venue: "Municipal Town Hall, Mangalagiri", capacity: 200 }, { onConflict: "centre_code,name,held_on" }));
+  check(await db.from("training_batches").upsert({ centre_code: "S12", title: "Construction site safety", provider: "National Academy of Construction", worksite_id: site.id, vacancy_id: vacancy.id, starts_on: inDays(3), capacity: 30 }, { onConflict: "centre_code,title,starts_on" }));
+  console.log("ready vacancy, job mela and training batch");
+}
+
+// DEM-01: the worker's BOCW registration, due for renewal soon, and the household baseline.
+const own = check(await db.from("persons").select("id, ref, bocw_number").eq("user_id", worker.id).single()).data!;
+if (!own.bocw_number) {
+  check(await db.from("persons").update({ bocw_number: "AP/GNT/BOCW/104578", bocw_status: "registered", bocw_valid_until: inDays(45) }).eq("id", own.id));
+  console.log("ready BOCW registration");
+}
+check(await db.from("household_baselines").upsert({ person_id: own.id, housing: "rented", ration_card: "rice_card", income_band: "10000_20000", native_district: "Guntur", earning_members: 2, school_age_children: 1, bank_account: true, by_name: "Kancharla Ravi Teja" }, { onConflict: "person_id", ignoreDuplicates: true }));
+
+// DEM-03: a welfare referral to follow in the pendency list.
+if (!check(await db.from("referrals").select("id").eq("scheme", "Welfare: Marriage assistance")).data!.length) {
+  const person = check(await db.from("persons").select("id, ref, name_en").eq("user_id", worker.id).single()).data!;
+  const day = 86_400_000;
+  const referral = check(await db.from("referrals").insert({
+    centre_code: "S12", person_id: person.id, person_ref: person.ref, person_name: person.name_en, department: "labour",
+    scheme: "Welfare: Marriage assistance", need: "Marriage assistance application under the Board welfare scheme", status: "submitted",
+    clock_start: new Date(Date.now() - 3 * day).toISOString(), sla_days: 15, due_at: new Date(Date.now() + 12 * day).toISOString(),
+  }).select("id").single()).data!;
+  check(await db.from("referral_events").insert({ referral_id: referral.id, action: "created", note: "Welfare: Marriage assistance", by_name: "Bathula Naveen Kumar", by_role: "facilitation" }));
+  console.log("ready welfare referral");
+}
+
+// DEM-05: one counselling case for the worker's child, with the approved milestone template.
+if (!check(await db.from("counselling_cases").select("id").limit(1)).data!.length) {
+  const child = check(await db.from("household_members").select("id, ref, name").eq("person_id", own.id).eq("relation", "son").limit(1).maybeSingle()).data;
+  if (child) {
+    const rule = check(await db.from("config_versions").select("version, value").eq("key", "milestone").eq("status", "active").single()).data!;
+    const made = check(await db.from("counselling_cases").insert({
+      centre_code: "S12", member_id: child.id, person_id: own.id, member_ref: child.ref, member_name: child.name, worker_ref: own.ref,
+      concern: "Guidance on courses after Class 10", template_version: rule.version, counsellor_name: "Yarlagadda Sowjanya",
+    }).select("id").single()).data!;
+    const value = rule.value as { steps: string[]; every_days: number };
+    check(await db.from("milestones").insert(value.steps.map((title, i) => ({ case_id: made.id, position: i + 1, title, planned_on: inDays((i + 1) * value.every_days) }))));
+    check(await db.from("case_events").insert({ case_id: made.id, action: "opened", by_name: "Yarlagadda Sowjanya" }));
+    console.log("ready counselling case");
+  }
+}
+
+// DEM-06: the starting knowledge sources, saved and published as the knowledge publisher.
+const desk = createClient(url, process.env.SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
+check(await desk.auth.signInWithPassword({ email: emailFor("publisher"), password }));
+await loadSources(async (name, args) => check(await desk.rpc(name, { p: args })).data);
+await desk.auth.signOut({ scope: "local" });
+console.log("ready knowledge sources");

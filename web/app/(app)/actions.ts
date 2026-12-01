@@ -6,8 +6,15 @@ import { slugFor } from "@/lib/pages";
 
 const WRITES = new Set([
   "register_person", "add_member", "set_document", "verify_person", "decide_duplicate", "reverse_duplicate",
-  "add_plan_item", "complete_plan_item", "record_consent", "propose_intake_config", "decide_config",
+  "add_plan_item", "complete_plan_item", "record_consent", "propose_intake_config", "restore_config",
   "request_correction", "decide_correction", "add_worksite", "resolve_field_conflict", "propose_field_config",
+  "submit_service_request", "create_referral", "department_action", "resubmit_referral", "record_manual_route",
+  "escalate_referral", "assign_follow_up", "request_closure", "verify_closure", "reopen_referral", "propose_referral_config",
+  "set_bocw", "renew_bocw", "save_baseline", "propose_milestone_config", "propose_report_config", "open_case", "save_case_plan", "add_case_note",
+  "add_case_referral", "update_case_referral", "add_milestone", "record_milestone", "close_case", "add_appointment", "set_appointment",
+  "save_source", "publish_source", "withdraw_source", "set_ai", "set_account",
+  "add_employer", "add_vacancy", "set_vacancy", "add_event", "register_for_event", "record_offer", "offer_step", "respond_offer",
+  "add_batch", "enrol", "set_attendance", "create_trip", "decide_trip", "record_departure", "record_return", "complete_trip", "cancel_trip", "propose_trip_config",
 ]);
 
 /** One entry point for every form. The database decides whether the change is allowed. */
@@ -18,6 +25,12 @@ export async function submit(form: FormData): Promise<Failure | { ok: true }> {
   for (const [key, value] of form) if (!key.startsWith("_") && !key.startsWith("$") && typeof value === "string") args[key] = value;
   if (name === "propose_intake_config" || name === "propose_field_config") args.required = form.getAll("required");
 
+  if (name === "propose_report_config") Object.assign(args, { metrics: form.getAll("metrics"), filters: form.getAll("filters") });
+  if (name === "save_source") args.audience = form.getAll("audience");
+  if (name === "set_ai") args.tools = form.getAll("tools");
+  if (name === "create_trip") args.passengers = form.getAll("passengers");
+  if (name === "record_departure") args.boarded = form.getAll("boarded");
+
   const result = await call<{ id?: string; matches?: number }>(name, args);
   if ("error" in result) return result;
   revalidatePath("/", "layout");
@@ -25,5 +38,7 @@ export async function submit(form: FormData): Promise<Failure | { ok: true }> {
     const { id, matches } = result.data;
     redirect(`/${slugFor("S13")}?id=${encodeURIComponent(id!)}&done=${matches ? "review" : "registered"}`);
   }
+  if (name === "create_referral") redirect(`/${slugFor("S19")}?id=${encodeURIComponent(result.data.id!)}`);
+  if (name === "open_case") redirect(`/${slugFor("S29")}?id=${encodeURIComponent(result.data.id!)}`);
   return { ok: true };
 }

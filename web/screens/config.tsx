@@ -1,4 +1,4 @@
-// S05 the maker drafts intake and field capture rules; S35 a different officer approves them.
+// S05 the System Administrator changes the rules and restores versions; a saved change applies at once.
 import { ActionForm } from "@/components/ActionForm";
 import { read } from "@/lib/api";
 import type { ConfigVersion } from "./types";
@@ -7,25 +7,49 @@ import { Chip, Field, words } from "./ui";
 const RULES = {
   intake: { action: "propose_intake_config", fields: ["gender", "mobile", "dob", "address", "occupation"] },
   field: { action: "propose_field_config", fields: ["activity", "worker_ref", "workers_present", "notes"] },
+  referral: { action: "propose_referral_config", fields: [] },
+  trip: { action: "propose_trip_config", fields: ["approval_required", "escort_required"] },
+  milestone: { action: "propose_milestone_config", fields: [] },
+  report: { action: "propose_report_config", fields: [] },
 } as const;
 const KEYS = Object.keys(RULES) as (keyof typeof RULES)[];
+const METRICS = ["cases_with_plan", "referrals_admitted", "milestones_achieved", "welfare_closed"];
+const FILTERS = ["period", "centre"];
+
+/** What a version of the rules requires, in words. */
+export async function RuleText({ c }: { c: ConfigVersion }) {
+  const { f, v, t } = await words();
+  const { value } = c;
+  if (c.key === "referral") return t("clockDays", { n: value.sla_days ?? 0 });
+  if (c.key === "trip") return <>{t(value.approval_required ? "tripApprovalOn" : "tripApprovalOff")}<br />{t(value.escort_required ? "tripEscortOn" : "tripEscortOff")}</>;
+  if (c.key === "milestone") return <>{value.steps?.map((s, i) => `${i + 1}. ${s}`).join(" · ")}<br />{t("everyDays", { n: value.every_days ?? 0 })}</>;
+  if (c.key === "report") return <>{t("measures")}: {value.metrics?.map((m) => v(`metric_${m}`)).join(", ")}<br />{t("permittedFilters")}: {value.filters?.map((x) => v(`filter_${x}`)).join(", ") || "—"}</>;
+  return <>{value.duplicate_threshold != null && <>{t("threshold")}: {value.duplicate_threshold}<br /></>}{t("requiredFields")}: {value.required.map(f).join(", ") || "—"}</>;
+}
 
 async function Versions({ versions }: { versions: ConfigVersion[] }) {
   const { f, v, t, time } = await words();
-  return (
+    return (
     <>
       <h2>{t("versions")}</h2>
       <div className="table-wrap">
         <table>
-          <thead><tr><th>{t("rules")}</th><th>{t("version")}</th><th>{t("settings")}</th><th>{f("status")}</th><th>{t("proposedBy")}</th><th>{t("decision")}</th></tr></thead>
+          <thead><tr><th>{t("rules")}</th><th>{t("version")}</th><th>{t("settings")}</th><th>{f("status")}</th><th>{t("changedBy")}</th><th /></tr></thead>
           <tbody>
             {versions.map((c) => (
               <tr key={c.id}>
                 <td>{v(`rules_${c.key}`)}</td><td>{c.version}</td>
-                <td>{c.value.duplicate_threshold != null && <>{t("threshold")}: {c.value.duplicate_threshold}<br /></>}{t("requiredFields")}: {c.value.required.map(f).join(", ") || "—"}</td>
+                <td><RuleText c={c} /></td>
                 <td><Chip value={c.status} label={v(`config_${c.status}`)} /></td>
-                <td>{c.created_by_name ?? "—"}<br /><span className="muted">{time(c.created_at)}</span></td>
-                <td>{c.decided_by_name ? <>{c.decided_by_name}: {c.reason}<br /><span className="muted">{time(c.decided_at)}</span></> : "—"}</td>
+                <td>{c.created_by_name ?? "—"}<br /><span className="muted">{time(c.decided_at ?? c.created_at)}</span></td>
+                  <td>
+                    {c.status === "retired" && (
+                      <ActionForm action="restore_config" className="inline">
+                        <input type="hidden" name="config_id" value={c.id} />
+                        <button className="btn btn-small">{t("restoreVersion")}</button>
+                      </ActionForm>
+                    )}
+                  </td>
               </tr>
             ))}
           </tbody>
@@ -39,12 +63,11 @@ export async function Configuration() {
   const [versions, { f, v, t }] = await Promise.all([read<ConfigVersion[]>("list_config"), words()]);
   return (
     <>
+      <p className="muted">{t("directRule")}</p>
       {KEYS.map((key) => {
         const active = versions.find((c) => c.key === key && c.status === "active")!;
-        const draft = versions.find((c) => c.key === key && c.status === "draft");
-        if (draft) return <p key={key} className="notice">{v(`rules_${key}`)}: {t("draftWaiting", { version: draft.version })}</p>;
         return (
-          <ActionForm key={`${key}-${active.version}`} action={RULES[key].action} className="panel">
+          <ActionForm key={key} action={RULES[key].action} className="panel">
             <h2>{v(`rules_${key}`)}</h2>
             {key === "intake" && (
               <>
@@ -54,53 +77,51 @@ export async function Configuration() {
                 <p className="muted">{t("thresholdHint")}</p>
               </>
             )}
-            <fieldset className="checks">
-              <legend>{t("requiredFields")}</legend>
-              {RULES[key].fields.map((k) => <label key={k}><input type="checkbox" name="required" value={k} defaultChecked={active.value.required.includes(k)} /> {f(k)}</label>)}
-            </fieldset>
-            <button className="btn btn-main">{t("sendForApproval")}</button>
+            {key === "milestone" ? (
+              <>
+                <div className="form-grid">
+                  <div className="field wide">
+                    <label htmlFor="steps">{t("milestoneSteps")}</label>
+                    <textarea id="steps" name="steps" required rows={5} className="input" defaultValue={active.value.steps?.join("\n")} />
+                  </div>
+                  <Field name="every_days" label={t("daysBetween")} type="number" required min={1} max={365} defaultValue={active.value.every_days} />
+                </div>
+                <p className="muted">{t("milestoneRuleHelp")}</p>
+              </>
+            ) : key === "report" ? (
+              <>
+                <fieldset className="checks column">
+                  <legend>{t("measures")}</legend>
+                  {METRICS.map((m) => <label key={m}><input type="checkbox" name="metrics" value={m} defaultChecked={active.value.metrics?.includes(m)} /> {v(`metric_${m}`)}</label>)}
+                </fieldset>
+                <fieldset className="checks">
+                  <legend>{t("permittedFilters")}</legend>
+                  {FILTERS.map((x) => <label key={x}><input type="checkbox" name="filters" value={x} defaultChecked={active.value.filters?.includes(x)} /> {v(`filter_${x}`)}</label>)}
+                </fieldset>
+              </>
+            ) : key === "trip" ? (
+              <>
+                <fieldset className="checks column">
+                  <legend>{t("settings")}</legend>
+                  {RULES.trip.fields.map((k) => <label key={k}><input type="checkbox" name={k} value="true" defaultChecked={!!active.value[k]} /> {t(k === "approval_required" ? "tripApprovalOn" : "tripEscortOn")}</label>)}
+                </fieldset>
+                <p className="muted">{t("tripRuleHelp")}</p>
+              </>
+            ) : key === "referral" ? (
+              <>
+                <div className="form-grid">
+                  <Field name="sla_days" label={t("slaDays")} type="number" required min={1} max={90} defaultValue={active.value.sla_days} />
+                </div>
+                <p className="muted">{t("clockRuleHelp")}</p>
+              </>
+            ) : (
+              <fieldset className="checks">
+                <legend>{t("requiredFields")}</legend>
+                {RULES[key].fields.map((k: string) => <label key={k}><input type="checkbox" name="required" value={k} defaultChecked={active.value.required.includes(k)} /> {f(k)}</label>)}
+              </fieldset>
+            )}
+            <button className="btn btn-main">{t("saveRules")}</button>
           </ActionForm>
-        );
-      })}
-      <Versions versions={versions} />
-    </>
-  );
-}
-
-export async function ConfigApprovals() {
-  const [versions, { f, v, t }] = await Promise.all([read<ConfigVersion[]>("list_config"), words()]);
-  const drafts = versions.filter((c) => c.status === "draft");
-  const list = (c: ConfigVersion) => c.value.required.map(f).join(", ") || "—";
-  return (
-    <>
-      {drafts.length === 0 && <p className="panel">{t("nothingToApprove")}</p>}
-      {drafts.map((draft) => {
-        const active = versions.find((c) => c.key === draft.key && c.status === "active")!;
-        return (
-          <div className="panel" key={draft.id}>
-            <h2>{v(`rules_${draft.key}`)}: {t("compare", { from: active.version, to: draft.version })}</h2>
-            <div className="table-wrap">
-              <table>
-                <thead><tr><th /><th>{t("inUse")}</th><th>{t("proposed")}</th></tr></thead>
-                <tbody>
-                  {draft.key === "intake" && <tr><th scope="row">{t("threshold")}</th><td>{active.value.duplicate_threshold}</td><td>{draft.value.duplicate_threshold}</td></tr>}
-                  <tr><th scope="row">{t("requiredFields")}</th><td>{list(active)}</td><td>{list(draft)}</td></tr>
-                </tbody>
-              </table>
-            </div>
-            <ActionForm action="decide_config">
-              <input type="hidden" name="config_id" value={draft.id} />
-              <div className="field">
-                <label htmlFor={`reason-${draft.id}`}>{t("reason")}</label>
-                <input id={`reason-${draft.id}`} name="reason" required minLength={5} maxLength={300} className="input" />
-              </div>
-              <div className="buttons">
-                <button className="btn btn-main" name="decision" value="active">{t("approve")}</button>
-                <button className="btn" name="decision" value="returned">{t("returnDraft")}</button>
-                <button className="btn" name="decision" value="rejected">{t("reject")}</button>
-              </div>
-            </ActionForm>
-          </div>
         );
       })}
       <Versions versions={versions} />

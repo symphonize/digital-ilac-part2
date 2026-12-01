@@ -7,8 +7,9 @@ import { ACCOUNTS } from "@/lib/accounts";
 import { read } from "@/lib/api";
 import { slugFor } from "@/lib/pages";
 import { canOpen } from "@/lib/roles";
-import type { PersonRow, Record360, ScreenProps } from "./types";
+import type { HouseholdExtra, PersonRow, Record360, ScreenProps } from "./types";
 import { Documents } from "./documents";
+import { Baseline, Bocw } from "./registry-extra";
 import { Chip, Field, Select, words } from "./ui";
 
 const STAFF = ACCOUNTS.filter((a) => a.centre === "S12" && ["registration", "supervisor", "counsellor", "facilitation", "training"].includes(a.role))
@@ -52,7 +53,7 @@ async function Details({ record }: { record: Record360 }) {
   const p = record.person;
   const rows: [string, string | number | null][] = [
     ["gender", p.gender && v(p.gender)], ["dob", p.dob && date(p.dob)], ["mobile", p.mobile], ["address", p.address], ["occupation", p.occupation],
-    ["experience_years", p.experience_years], ["bocw_number", p.bocw_number], ["source", v(p.source)],
+    ["experience_years", p.experience_years], ["source", v(p.source)],
   ];
   return <dl className="panel facts">{rows.map(([key, value]) => <div key={key}><dt>{f(key)}</dt><dd>{value ?? "—"}</dd></div>)}</dl>;
 }
@@ -77,12 +78,15 @@ export async function Members({ record }: { record: Record360 }) {
 export async function Household({ user, query }: ScreenProps) {
   const { record, picker } = await choose(query, "S12");
   if (!record) return picker;
-  const { f, v, t } = await words();
+  const [{ f, v, t }, extra] = await Promise.all([words(), read<HouseholdExtra>("get_household", { id: record.person.id })]);
+  const desk = record.person.status !== "linked" && user.role === "registration";
   const opts = (...keys: string[]) => keys.map((k) => [k, v(k)] as [string, string]);
   return (
     <>
       {picker}
       <Heading record={record} user={user} screen="S12" />
+      <Baseline record={record} extra={extra} edit={desk} />
+      <h2>{t("familyMembers")}</h2>
       <Members record={record} />
       {record.person.status !== "linked" && (
         <ActionForm action="add_member" className="panel" reset>
@@ -114,6 +118,7 @@ export async function Profile({ user, query }: ScreenProps) {
   const inTwoWeeks = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
   const roles = await getTranslations("roles");
   const desk = open && user.role === "registration";
+  const extra = await read<HouseholdExtra>("get_household", { id: p.id });
   return (
     <>
       {picker}
@@ -123,6 +128,7 @@ export async function Profile({ user, query }: ScreenProps) {
       {p.status === "linked" && <p className="notice notice-error">{t("linkedNotice")} <Link href={`/${slugFor("S13")}?id=${p.linked_to}`}>{t("openLinked")}</Link></p>}
       {record.open_cases > 0 && canOpen(user.role, "S14") && <p className="notice"><Link href={`/${slugFor("S14")}`}>{t("openDuplicates")}</Link></p>}
       <Details record={record} />
+      <Bocw record={record} extra={extra} edit={desk} />
 
       <h2>{t("documents")}</h2>
       <Documents record={record} receive={desk} />

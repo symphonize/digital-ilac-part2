@@ -22,8 +22,8 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
   const accounts = ACCOUNTS.map((a) => {
     const Icon = ROLE_ICON[a.role];
     return {
-      role: a.role, label: roles(`${a.role}.name`), duty: roles(`${a.role}.duty`), person: locale === "te" ? a.te : a.en,
-      email: emailFor(a.role), icon: <Icon aria-hidden="true" />,
+      role: a.id, label: roles(`${a.id}.name` as never), duty: roles(`${a.id}.duty` as never), person: locale === "te" ? a.te : a.en,
+      email: emailFor(a.id), icon: <Icon aria-hidden="true" />,
     };
   });
   const keys = ["choose", "username", "password", "busy", "back", "manual", "codeTitle", "codeHint", "code", "verify", "verifying", "failed"] as const;

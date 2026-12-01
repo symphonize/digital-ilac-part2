@@ -17,7 +17,8 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  await db.auth.getUser();
+  // Verifies the token with the project's public key and refreshes it only when it has expired.
+  await db.auth.getClaims();
   return response;
 }
 

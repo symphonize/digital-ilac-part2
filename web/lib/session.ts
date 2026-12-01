@@ -10,12 +10,11 @@ export type User = { role: Role; nameEn: string; nameTe: string; centre: { nameE
 /** The signed-in person as the Core API sees them, or a redirect to sign-in. */
 export const requireUser = cache(async (): Promise<User> => {
   if (!configured()) redirect("/signin");
-  const db = await supabase();
-  const { data: { user } } = await db.auth.getUser();
-  if (!user) redirect("/signin");
-  const { data: { session } } = await db.auth.getSession();
+  // The Core API verifies the token, so it is not checked separately here.
+  const { data: { session } } = await (await supabase()).auth.getSession();
+  if (!session) redirect("/signin");
   const res = await fetch(coreApiUrl("/me"), {
-    headers: { authorization: `Bearer ${session?.access_token}` },
+    headers: { authorization: `Bearer ${session.access_token}` },
     cache: "no-store",
   });
   if (res.status === 401 || res.status === 403) redirect("/signin?error=1");

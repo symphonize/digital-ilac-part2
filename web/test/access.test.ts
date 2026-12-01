@@ -16,9 +16,9 @@ test("13 accounts, one per role, and the database knows the same roles", () => {
   assert.deepEqual([...enumBody.matchAll(/'(\w+)'/g)].map((m) => m[1]), ROLE_LIST);
 });
 
-test("every screen S02-S42 belongs to someone and has a unique address", () => {
+test("every screen S02-S42 (S35, configuration approval, is retired) belongs to someone and has a unique address", () => {
   const codes = Object.keys(en.screens).slice(1);
-  assert.equal(codes.length, 41);
+  assert.equal(codes.length, 40);
   const used = new Set(ROLE_LIST.flatMap(screensFor));
   assert.deepEqual(codes.filter((c) => !used.has(c)), []);
   for (const c of codes) assert.equal(codeForSlug(slugFor(c)), c);
