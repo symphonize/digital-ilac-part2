@@ -1,0 +1,188 @@
+// S12 household, S13 profile and development plan, S39 the worker's own profile.
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { ActionForm } from "@/components/ActionForm";
+import { RecordPicker } from "@/components/RecordPicker";
+import { ACCOUNTS } from "@/lib/accounts";
+import { read } from "@/lib/api";
+import { slugFor } from "@/lib/pages";
+import { canOpen } from "@/lib/roles";
+import type { PersonRow, Record360, ScreenProps } from "./types";
+import { Documents } from "./documents";
+import { Chip, Field, Select, words } from "./ui";
+
+const STAFF = ACCOUNTS.filter((a) => a.centre === "S12" && ["registration", "supervisor", "counsellor", "facilitation", "training"].includes(a.role))
+  .map((a) => [a.en, a.en] as [string, string]);
+
+/** A dropdown of the centre's records, and the one named in the address. */
+async function choose(query: ScreenProps["query"], screen: string) {
+  const { t, v, name } = await words();
+  const [people, record] = await Promise.all([
+    read<PersonRow[]>("list_persons"),
+    query.id ? read<Record360 | null>("get_person", { id: query.id }) : null,
+  ]);
+  const picker = people.length === 0 ? <p className="panel">{t("noRecords")}</p> : (
+    <RecordPicker path={`/${slugFor(screen)}`} selected={record?.person.id ?? ""} label={t("chooseRecord")} blank={t("chooseBlank")}
+      options={people.map((p) => ({ id: p.id, text: `${name(p)} · ${p.ref} · ${v(p.status)}` }))} />
+  );
+  return { record, picker: <>{picker}{query.id && !record && <p className="notice notice-error">{t("notFound")}</p>}</> };
+}
+
+async function Heading({ record, user, screen }: { record: Record360; user: ScreenProps["user"]; screen: string }) {
+  const { v, t, name } = await words();
+  const p = record.person;
+  return (
+    <div className="record-head">
+      <div>
+        <h2>{name(p)}</h2>
+        <p className="muted">{p.ref}</p>
+      </div>
+      <Chip value={p.status} label={v(p.status)} />
+      <nav className="links">
+        {(["S12", "S13"] as const).filter((s) => s !== screen && canOpen(user.role, s)).map((s) => (
+          <Link key={s} href={`/${slugFor(s)}?id=${p.id}`}>{t(s === "S12" ? "household" : "profile")}</Link>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+async function Details({ record }: { record: Record360 }) {
+  const { f, v, date } = await words();
+  const p = record.person;
+  const rows: [string, string | number | null][] = [
+    ["gender", p.gender && v(p.gender)], ["dob", p.dob && date(p.dob)], ["mobile", p.mobile], ["address", p.address], ["occupation", p.occupation],
+    ["experience_years", p.experience_years], ["bocw_number", p.bocw_number], ["source", v(p.source)],
+  ];
+  return <dl className="panel facts">{rows.map(([key, value]) => <div key={key}><dt>{f(key)}</dt><dd>{value ?? "—"}</dd></div>)}</dl>;
+}
+
+export async function Members({ record }: { record: Record360 }) {
+  const { f, v, t, date } = await words();
+  if (!record.members.length) return <p className="panel">{t("noMembers")}</p>;
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead><tr>{["ref", "name", "relation", "dob", "education", "occupation", "needs"].map((k) => <th key={k}>{f(k)}</th>)}</tr></thead>
+        <tbody>
+          {record.members.map((m) => (
+            <tr key={m.id}><td>{m.ref}</td><td>{m.name}</td><td>{v(m.relation)}</td><td>{date(m.dob)}</td><td>{m.education ?? "—"}</td><td>{m.occupation ?? "—"}</td><td>{m.needs ?? "—"}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export async function Household({ user, query }: ScreenProps) {
+  const { record, picker } = await choose(query, "S12");
+  if (!record) return picker;
+  const { f, v, t } = await words();
+  const opts = (...keys: string[]) => keys.map((k) => [k, v(k)] as [string, string]);
+  return (
+    <>
+      {picker}
+      <Heading record={record} user={user} screen="S12" />
+      <Members record={record} />
+      {record.person.status !== "linked" && (
+        <ActionForm action="add_member" className="panel" reset>
+          <h2>{t("addMember")}</h2>
+          <input type="hidden" name="person_id" value={record.person.id} />
+          <div className="form-grid">
+            <Field name="name" label={f("name")} required minLength={2} maxLength={120} />
+            <Select name="relation" label={f("relation")} required blank options={opts("spouse", "son", "daughter", "parent", "sibling", "other")} />
+            <Field name="dob" label={f("dob")} type="date" min="1900-01-02" max={new Date().toISOString().slice(0, 10)} />
+            <Select name="gender" label={f("gender")} blank options={opts("female", "male", "other")} />
+            <Field name="education" label={f("education")} maxLength={120} />
+            <Field name="occupation" label={f("occupation")} maxLength={80} />
+            <Field name="needs" label={f("needs")} maxLength={300} wide />
+          </div>
+          <button className="btn btn-main">{t("addMember")}</button>
+        </ActionForm>
+      )}
+    </>
+  );
+}
+
+export async function Profile({ user, query }: ScreenProps) {
+  const { record, picker } = await choose(query, "S13");
+  if (!record) return picker;
+  const { f, v, t, date, time } = await words();
+  const p = record.person;
+  const open = p.status !== "linked";
+  const today = new Date().toISOString().slice(0, 10);
+  const inTwoWeeks = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
+  const roles = await getTranslations("roles");
+  const desk = open && user.role === "registration";
+  return (
+    <>
+      {picker}
+      <Heading record={record} user={user} screen="S13" />
+      {query.done === "registered" && <p className="notice notice-ok" role="status">{t("registeredDone")}</p>}
+      {query.done === "review" && <p className="notice" role="status">{t("registeredReview")}</p>}
+      {p.status === "linked" && <p className="notice notice-error">{t("linkedNotice")} <Link href={`/${slugFor("S13")}?id=${p.linked_to}`}>{t("openLinked")}</Link></p>}
+      {record.open_cases > 0 && canOpen(user.role, "S14") && <p className="notice"><Link href={`/${slugFor("S14")}`}>{t("openDuplicates")}</Link></p>}
+      <Details record={record} />
+
+      <h2>{t("documents")}</h2>
+      <Documents record={record} receive={desk} />
+
+      <h2>{t("consent")}</h2>
+      <ul className="panel rows">
+        {record.consents.map((c) => <li key={c.purpose}><span>{v(`consent_${c.purpose}`)}</span><Chip value={c.given ? "active" : "rejected"} label={t(c.given ? "given" : "notGiven")} /><span className="muted">{time(c.at)}</span></li>)}
+      </ul>
+
+      <h2>{t("plan")}</h2>
+      {record.plan.length === 0 ? <p className="panel">{t("noPlan")}</p> : (
+        <div className="table-wrap">
+          <table>
+            <thead><tr>{["goal", "action", "owner", "follow_up", "status"].map((k) => <th key={k}>{f(k)}</th>)}</tr></thead>
+            <tbody>
+              {record.plan.map((i) => (
+                <tr key={i.id}>
+                  <td>{i.goal}</td><td>{i.action}</td><td>{i.owner}</td><td>{date(i.follow_up)}</td>
+                  <td>
+                    <Chip value={i.status} label={v(i.status)} />
+                    {open && i.status === "open" && (
+                      <ActionForm action="complete_plan_item" className="inline"><input type="hidden" name="item_id" value={i.id} /><button className="btn btn-small">{t("markDone")}</button></ActionForm>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {open && (
+        <ActionForm action="add_plan_item" className="panel" reset>
+          <input type="hidden" name="person_id" value={p.id} />
+          <div className="form-grid">
+            {/* Suggestions to pick from; other text can still be typed. */}
+            <Field name="goal" label={f("goal")} required minLength={3} maxLength={200} list="goals" placeholder={t("pickOrType")} autoComplete="off" />
+            <Field name="action" label={f("action")} required minLength={3} maxLength={300} list="actions" placeholder={t("pickOrType")} autoComplete="off" />
+            <Select name="owner" label={f("owner")} required defaultValue={user.nameEn} options={STAFF} />
+            <Field name="follow_up" label={f("follow_up")} type="date" required min={today} defaultValue={inTwoWeeks} />
+          </div>
+          <datalist id="goals">{[1, 2, 3, 4, 5].map((n) => <option key={n} value={v(`goal_${n}`)} />)}</datalist>
+          <datalist id="actions">{[1, 2, 3, 4, 5].map((n) => <option key={n} value={v(`next_${n}`)} />)}</datalist>
+          <div>
+          </div>
+          <button className="btn btn-main">{t("addPlan")}</button>
+        </ActionForm>
+      )}
+
+      <h2>{t("history")}</h2>
+      <ol className="panel rows">
+        {record.history.map((h, i) => (
+          <li key={i} className="event">
+            <strong>{v(`event_${h.action}`)}</strong>
+            <span>{t("doneBy", { name: h.by ?? "—", role: h.role ? roles(`${h.role}.name` as never) : "—" })}</span>
+            <span className="muted">{time(h.at)}</span>
+            {h.reason && <span>{t("reason")}: {h.reason}</span>}
+          </li>
+        ))}
+        {record.history.length === 0 && <li>{t("noHistory")}</li>}
+      </ol>
+    </>
+  );
+}
