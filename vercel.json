@@ -17,15 +17,20 @@
     "api": {
       "root": "api/",
       "framework": "express",
-      "entrypoint": "src/index.ts"
+      "entrypoint": "src/index.ts",
+      "rewrites": [
+        {
+          "source": "/api/health",
+          "destination": "/health"
+        }
+      ]
     }
   },
   "rewrites": [
     {
       "source": "/api/health",
       "destination": {
-        "service": "api",
-        "path": "/health"
+        "service": "api"
       }
     },
     {
