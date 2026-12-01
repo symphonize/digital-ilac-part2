@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
+    "recovery": "node --env-file=../web/.env.local --import tsx scripts/recovery.ts",
     "dev": "node --env-file=.env --import tsx --watch src/index.ts",
     "typecheck": "tsc",
     "test": "node --import tsx --test test/*.test.ts"

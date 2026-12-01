@@ -5,7 +5,7 @@ export type ScreenProps = { user: User; query: Record<string, string | undefined
 export type PersonRow = { id: string; ref: string; name_en: string; name_te: string | null; mobile: string | null; occupation: string | null; status: string; created_at: string };
 
 export type Person = PersonRow & {
-  centre_code: string; gender: string | null; dob: string | null; address: string | null; experience_years: number | null;
+  bocw_status: string; bocw_valid_until: string | null; centre_code: string; gender: string | null; dob: string | null; address: string | null; experience_years: number | null;
   source: string; bocw_number: string | null; linked_to: string | null;
 };
 
@@ -24,7 +24,8 @@ export type Record360 = {
 export type DuplicateCase = { id: number; score: number; reasons: string[]; status: string; decision_reason: string | null; decided_by: string | null; decided_at: string | null; new: Person; existing: Person };
 
 export type ConfigVersion = {
-  id: number; key: "intake" | "field"; version: number; status: string; value: { duplicate_threshold?: number; required: string[] };
+  id: number; key: "intake" | "field" | "referral" | "trip" | "milestone" | "report"; version: number; status: string;
+  value: { duplicate_threshold?: number; sla_days?: number; approval_required?: boolean; escort_required?: boolean; steps?: string[]; every_days?: number; metrics?: string[]; filters?: string[]; required: string[] };
   created_by_name: string | null; created_at: string; decided_by_name: string | null; decided_at: string | null; reason: string | null;
 };
 
@@ -34,3 +35,57 @@ type Entry = { ref: string; entry_mode: string; activity: string | null; worker_
 export type FieldRecord = Entry & { id: string; kind: string; worksite: string; received_at: string; resolution_reason: string | null; resolved_by_name: string | null; other: Entry | null };
 
 export type Correction = { id: number; field: string; new_value: string; current: string | null; reason: string; name_en: string; name_te: string | null; ref: string };
+
+export type Referral = {
+  id: string; ref: string; person_ref: string; person_name: string; department: string; scheme: string; need: string; channel: string; status: string;
+  clock_start: string; sla_days: number; due_at: string; overdue: boolean; days_left: number; age_days: number;
+  ack_reference: string | null; acknowledged_at: string | null; deficiency: string | null; resubmission: string | null;
+  dispatch_method: string | null; dispatch_reference: string | null; outcome: string | null; outcome_note: string | null; outcome_evidence: string | null;
+  closure_evidence: string | null; escalated_at: string | null; escalation_reason: string | null; follow_up_owner: string | null; follow_up_note: string | null;
+  events?: { id: number; at: string; action: string; note: string | null; by_name: string | null; by_role: string | null }[];
+};
+export type ServiceRequest = { id: string; ref: string; kind: string; details: string; status: string; response: string | null; created_at: string; name_en: string; name_te: string | null; person_ref: string };
+export type Activity = { id: number; at: string; action: string; by: string | null; role: string | null; reason: string | null };
+export type Account = { role: string; name_en: string; name_te: string; centre: string; active: boolean };
+export type PlanRow = { id: string; person_id: string; goal: string; action: string; owner: string; follow_up: string; name_en: string; name_te: string | null };
+
+export type Candidate = { id: string; ref: string; name_en: string; name_te: string | null; occupation: string | null };
+export type Employer = { id: string; ref: string; name: string; contact: string; mobile: string | null; industry: string; verified: boolean };
+export type Vacancy = { id: string; ref: string; employer: string; worksite: string | null; job_role: string; skills: string | null; wage: string; location: string; positions: number; filled: number; status: string };
+export type Offer = { id: string; ref: string; event_id: string | null; person_ref: string; person_name: string; status: string; note: string | null; joined_on: string | null; joining_evidence: string | null; job_role: string; wage: string; location: string; vacancy: string; employer: string };
+export type JobEvent = { id: string; ref: string; name: string; held_on: string; venue: string; capacity: number; registrations: { person_id: string; person_ref: string; person_name: string; token: number }[]; offers: number; accepted: number; joined: number };
+export type Enrolment = { id: string; person_id: string; person_ref: string; person_name: string; consent_by: string; status: string };
+export type Batch = { id: string; ref: string; title: string; provider: string; worksite: string | null; starts_on: string; capacity: number; enrolments: Enrolment[] };
+export type Trip = {
+  id: string; ref: string; batch: string; purpose: string; trip_date: string; vehicle_number: string; seats: number; driver_name: string; licence_until: string; fitness_until: string; escort_name: string | null;
+  status: string; config_version: number; decided_by_name: string | null; decision_reason: string | null;
+  passengers: { person_id: string; person_ref: string; person_name: string; outward: string; back: string; back_note: string | null }[];
+};
+
+export type HouseholdExtra = {
+  baseline: { housing: string; ration_card: string; income_band: string; native_district: string; earning_members: number; school_age_children: number; bank_account: boolean; by_name: string | null; at: string } | null;
+  renewals: { id: number; reference: string; valid_until: string; by_name: string | null; at: string }[];
+};
+export type Dependent = { id: string; ref: string; name: string; relation: string; dob: string | null; education: string | null; needs: string | null; worker_ref: string; worker_name: string; case_id: string | null };
+export type Appointment = { id: string; kind: string; starts_at: string; venue: string; status: string };
+export type Case = {
+  id: string; ref: string; member_ref: string; member_name: string; worker_ref: string; concern: string; status: string; template_version: number;
+  assessment: string | null; interests: string | null; education_goal: string | null; vocational_goal: string | null; career_plan: string | null; planned_at: string | null;
+  outcome: string | null; outcome_note: string | null; closed_at: string | null;
+  notes: { id: number; note: string; by_name: string | null; at: string }[];
+  referrals: { id: string; kind: string; institution: string; programme: string; reason: string; status: string; evidence: string | null; created_at: string }[];
+  milestones: { id: string; position: number; title: string; planned_on: string; status: string; achieved_on: string | null; note: string | null; follow_up: string | null }[];
+  appointments: Appointment[];
+  events: { id: number; at: string; action: string; by_name: string | null }[];
+};
+export type Measure = { metric: string; numerator: number; denominator: number; rows: { ref: string; centre: string; status: string; counted: boolean }[] };
+export type Report = { centres: string[]; metrics: string[]; filters: string[]; version: number; available: { code: string; name_en: string; name_te: string }[] };
+
+export type Passage = { id: string; reference: string; title_en: string; title_te: string | null; version: number; section: string; effective_date: string; body_en: string; body_te: string | null; superseded: boolean; current_version: number };
+export type Source = {
+  id: string; reference: string; title_en: string; title_te: string | null; route_en: string; audience: string[]; centre_code: string | null; status: string; withdrawn_reason: string | null;
+  versions: { id: string; version: number; effective_date: string; change_note: string; status: string; by_name: string | null; created_at: string; passages: { id: string; section: string; body_en: string; body_te: string | null }[] }[];
+};
+export type SecurityEvent = { id: number; ref: string; at: string; by_name: string | null; role: string | null; kind: string; detail: string | null };
+export type AdminAccounts = { centres: { code: string; name_en: string; name_te: string; district: string }[]; accounts: { id: string; role: string; name_en: string; name_te: string; centre: string; active: boolean; assistant: boolean; self: boolean }[] };
+export type RecoveryStatus = { as_of: string; counts: { table: string; rows: number }[]; runs: { id: number; at: string; build: string; source: string; ok: boolean; tables: { table: string; rows: number; restored: number; match: boolean }[] }[] };

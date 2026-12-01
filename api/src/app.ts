@@ -13,10 +13,23 @@ export const supabaseFor: ClientFor = (token) => {
 /** The database functions a signed-in user may call. Each one checks role, centre and input itself. */
 export const FUNCTIONS = new Set([
   "register_person", "add_member", "set_document", "verify_person", "decide_duplicate", "reverse_duplicate",
-  "add_plan_item", "complete_plan_item", "record_consent", "propose_intake_config", "decide_config",
+  "add_plan_item", "complete_plan_item", "record_consent", "propose_intake_config", "restore_config",
   "list_persons", "get_person", "list_duplicates", "list_config",
   "request_correction", "decide_correction", "list_corrections", "add_worksite", "list_worksites",
   "submit_field_record", "resolve_field_conflict", "list_field_records", "propose_field_config",
+  "submit_service_request", "create_referral", "department_action", "resubmit_referral", "record_manual_route",
+  "escalate_referral", "assign_follow_up", "request_closure", "verify_closure", "reopen_referral", "propose_referral_config",
+  "list_referrals", "get_referral", "list_requests", "list_plan", "list_activity", "list_accounts",
+  "add_employer", "add_vacancy", "set_vacancy", "add_event", "register_for_event", "record_offer", "offer_step", "respond_offer",
+  "add_batch", "enrol", "set_attendance", "create_trip", "decide_trip", "record_departure", "record_return", "complete_trip", "cancel_trip", "propose_trip_config",
+  "set_bocw", "renew_bocw", "save_baseline", "get_household",
+  "propose_milestone_config", "propose_report_config", "list_dependents", "open_case", "save_case_plan", "add_case_note", "add_case_referral",
+  "update_case_referral", "add_milestone", "record_milestone", "close_case", "add_appointment", "set_appointment", "list_cases", "my_appointments",
+  "mis_report", "governed_query",
+  "assistant_status", "assistant_search", "assistant_check", "assistant_action", "assistant_flag", "open_citation",
+  "save_source", "publish_source", "withdraw_source", "list_sources", "set_ai", "admin_accounts", "set_account", "list_security_events",
+  "recovery_status", "probe_targets", "record_denial",
+  "list_candidates", "list_employers", "list_vacancies", "list_events", "list_offers", "list_batches", "list_trips",
 ]);
 
 /** Database error codes as HTTP answers. Anything else is a server error and stays in the log. */
@@ -44,11 +57,13 @@ export function createApp(clientFor: ClientFor = supabaseFor) {
     const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
     if (!token) { res.status(401).json({ error: "sign_in_required" }); return; }
     const db = clientFor(token);
-    const { data: { user }, error: authError } = await db.auth.getUser(token);
-    if (authError || !user) { res.status(401).json({ error: "sign_in_required" }); return; }
+    // Checks the signature and expiry with the project's public key, without a call per request.
+    const { data: verified, error: authError } = await db.auth.getClaims(token);
+    const id = verified?.claims.sub;
+    if (authError || !id) { res.status(401).json({ error: "sign_in_required" }); return; }
     const { data, error } = await db.from("profiles")
       .select("role, name_en, name_te, active, centre:centres(name_en, name_te)")
-      .eq("id", user.id).maybeSingle();
+      .eq("id", id).maybeSingle();
     if (error) throw error;
     if (!data?.active) { res.status(403).json({ error: "no_access" }); return; }
     const centre = data.centre as unknown as { name_en: string; name_te: string } | null;

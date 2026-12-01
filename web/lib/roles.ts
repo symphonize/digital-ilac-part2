@@ -7,7 +7,7 @@ export const ROLES = {
   supervisor: ["S14", "S15", "S18", "S19", "S22", "S32"],
   facilitation: ["S19", "S20", "S21", "S22", "S09"],
   department: ["S36"],
-  district: ["S32", "S33", "S34", "S35"],
+  district: ["S32", "S33", "S34"],
   employment: ["S16", "S23", "S24"],
   employer: ["S37"],
   training: ["S25", "S26", "S27"],

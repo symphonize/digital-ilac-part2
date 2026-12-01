@@ -42,3 +42,26 @@ export async function ECard({ record }: { record: Record360 }) {
     </article>
   );
 }
+
+export async function ECardBack({ record }: { record: Record360 }) {
+  const [{ f, t }, brand] = await Promise.all([words(), getTranslations("brand")]);
+  const p = record.person;
+  return (
+    <article className="ecard ecard-back" aria-label={`${brand("ecard")}: ${t("cardBack")}`}>
+      <p className="ecard-title">{t("cardUseTitle")}</p>
+      <div className="ecard-notes">
+        <ul>{["cardUse1", "cardUse2", "cardUse3", "cardUse4"].map((key) => <li key={key}>{t(key)}</li>)}</ul>
+        <dl>
+          <div><dt>{f("ref")}</dt><dd>{p.ref}</dd></div>
+          {p.bocw_number && <div><dt>{f("bocw_number")}</dt><dd>{p.bocw_number}</dd></div>}
+          <div><dt>{f("centre")}</dt><dd>{record.centre?.name_en ?? "—"}</dd></div>
+        </dl>
+      </div>
+      <footer>
+        <p><strong>{t("cardReturn")}</strong></p>
+        <p lang="en">{en.brand.board}</p>
+        <p>{t("boardAddress")}</p>
+      </footer>
+    </article>
+  );
+}

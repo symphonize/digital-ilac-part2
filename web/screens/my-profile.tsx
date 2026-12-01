@@ -1,23 +1,23 @@
-// S39 the worker's own profile: details, QR code, labour e-card, identifiers, consent and correction requests.
+// S39 the worker's own profile: details, QR code, printing, identifiers, consent and correction requests.
 import { CreditCard, Printer } from "lucide-react";
 import { ActionForm } from "@/components/ActionForm";
 import { read } from "@/lib/api";
-import { ECard, Qr } from "./card";
+import { Qr } from "./card";
 import { Members } from "./person";
-import type { Record360 } from "./types";
+import { Baseline, Bocw } from "./registry-extra";
+import type { HouseholdExtra, Record360 } from "./types";
 import { Chip, Field, Select, words } from "./ui";
 
-const CORRECTABLE = ["name_en", "name_te", "dob", "mobile", "address", "occupation"];
+const CORRECTABLE = ["name_en", "dob", "mobile", "address", "occupation"];
 
 const age = (dob: string) => Math.floor((Date.now() - new Date(dob).getTime()) / (365.2425 * 86_400_000));
 
 export async function MyProfile() {
-  const [record, { f, v, t, date, time, name }] = await Promise.all([read<Record360 | null>("get_person"), words()]);
+  const [record, extra, { f, v, t, date, time, name }] = await Promise.all([read<Record360 | null>("get_person"), read<HouseholdExtra>("get_household"), words()]);
   if (!record) return <p className="panel">{t("noOwnRecord")}</p>;
   const p = record.person;
-  const bocw = record.documents.find((d) => d.kind === "bocw_card");
   const facts: [string, React.ReactNode][] = [
-    ["ref", <span key="r" className="mono">{p.ref}</span>], ["name_en", p.name_en], ["name_te", p.name_te && <span key="n" lang="te">{p.name_te}</span>],
+    ["ref", <span key="r" className="mono">{p.ref}</span>], ["name_en", p.name_en],
     ["gender", p.gender && v(p.gender)], ["dob", p.dob && `${date(p.dob)} (${t("ageYears", { n: age(p.dob) })})`],
     ["mobile", p.mobile && `XXXXXX${p.mobile.slice(-4)}`], ["occupation", p.occupation], ["address", p.address],
     ["centre", record.centre && name(record.centre)],
@@ -39,20 +39,9 @@ export async function MyProfile() {
           <Qr value={p.ref} label={t("myQr")} />
         </section>
       </div>
-      <section className="panel">
-        <div className="card-head"><h2>{t("eCard")}</h2></div>
-        <ECard record={record} />
-      </section>
 
-      <h2>{t("identifiers")}</h2>
-      {p.bocw_number || bocw?.status === "verified" ? (
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>{t("type")}</th><th>{t("number")}</th><th>{f("status")}</th></tr></thead>
-            <tbody><tr><td>{t("bocwRegistration")}</td><td className="mono">{p.bocw_number ?? "—"}</td><td><Chip value={bocw?.status ?? "pending"} label={v(bocw?.status ?? "pending")} /></td></tr></tbody>
-          </table>
-        </div>
-      ) : <p className="panel">{t("noIdentifiers")}</p>}
+      <Bocw record={record} extra={extra} />
+      <Baseline record={record} extra={extra} />
 
       <h2>{t("household")}</h2>
       <p className="muted">{t("adultPrivacy")}</p>

@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { PrintButton } from "@/components/PrintButton";
 import { read } from "@/lib/api";
 import { requireUser } from "@/lib/session";
-import { ECard, Qr } from "@/screens/card";
+import { ECard, ECardBack, Qr } from "@/screens/card";
 import type { Record360 } from "@/screens/types";
 import { words } from "@/screens/ui";
 
@@ -22,7 +22,12 @@ export default async function PrintSheet({ params }: { params: Promise<{ sheet: 
   return (
     <main className="sheet">
       <div className="actions no-print"><PrintButton label={t("print")} /></div>
-      {sheet === "e-card" ? <ECard record={record} /> : (
+      {sheet === "e-card" ? (
+        <div className="card-sides">
+          <figure><ECard record={record} /><figcaption className="no-print">{t("cardFront")}</figcaption></figure>
+          <figure><ECardBack record={record} /><figcaption className="no-print">{t("cardBack")}</figcaption></figure>
+        </div>
+      ) : (
         <section className="panel">
           <h1>{t("ackTitle")}</h1>
           <p>{t("ackText")}</p>

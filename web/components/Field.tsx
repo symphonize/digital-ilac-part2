@@ -25,14 +25,16 @@ function useOffline(owner: string) {
       await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
       if (!navigator.onLine) return setReady(true);
-      const files = performance.getEntriesByType("resource").map((e) => e.name).filter((n) => n.startsWith(`${location.origin}/_next/static/`));
+      // Application files and the Board's images (served directly from /brand).
+      const files = performance.getEntriesByType("resource").map((e) => e.name)
+        .filter((n) => n.startsWith(`${location.origin}/_next/static/`) || n.startsWith(`${location.origin}/brand/`));
       const pages = await caches.open("ilac-pages");
       await (await caches.open("ilac-files")).addAll([...new Set(files)]);
       for (const path of PAGES) {
         const response = await fetch(path, { headers: { accept: "text/html" } });
         if (!response.ok || response.redirected) continue;
         const html = await response.clone().text();
-        const assets = [...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)].map((m) => m[1]);
+        const assets = [...html.matchAll(/(?:src|href)="(\/(?:_next\/static|brand)\/[^"]+)"/g)].map((m) => m[1]);
         await (await caches.open("ilac-files")).addAll([...new Set(assets)]);
         await pages.put(path, response);
       }

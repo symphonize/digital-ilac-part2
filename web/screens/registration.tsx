@@ -6,7 +6,10 @@ import { read } from "@/lib/api";
 import { slugFor } from "@/lib/pages";
 import { canOpen } from "@/lib/roles";
 import { Documents } from "./documents";
-import type { ConfigVersion, Correction, DuplicateCase, Person, PersonRow, Record360, ScreenProps } from "./types";
+import { BOCW } from "./registry-extra";
+import { ReferralTable } from "./referrals";
+import type { ConfigVersion, Correction, DuplicateCase, Person, PersonRow, Record360, Referral, ScreenProps, Trip } from "./types";
+import { TripApprovals } from "./training";
 import { Chip, Field, PeopleTable, Select, words } from "./ui";
 
 export async function Registry({ user, query }: ScreenProps) {
@@ -41,7 +44,6 @@ export async function Intake() {
       <h2>{t("identity")}</h2>
       <div className="form-grid">
         <Field name="name_en" label={f("name_en")} required minLength={2} maxLength={120} autoComplete="off" />
-        <Field name="name_te" label={f("name_te")} maxLength={120} lang="te" autoComplete="off" />
         <Select name="gender" label={f("gender")} blank required={need("gender")} options={opts("female", "male", "other")} />
         <Field name="dob" label={f("dob")} type="date" required={need("dob")} min="1900-01-02" max={today} />
         <Field name="mobile" label={f("mobile")} required={need("mobile")} inputMode="numeric" pattern="[6-9][0-9]{9}" title={t("mobileHint")} maxLength={10} autoComplete="off" />
@@ -52,7 +54,9 @@ export async function Intake() {
       <div className="form-grid">
         <Field name="occupation" label={f("occupation")} required={need("occupation")} maxLength={80} />
         <Field name="experience_years" label={f("experience_years")} type="number" min={0} max={70} />
+        <Select name="bocw_status" label={f("bocw_status")} options={opts(...BOCW.map((k) => `bocw_${k}`)).map(([key, text]) => [key.slice(5), text])} />
         <Field name="bocw_number" label={f("bocw_number")} maxLength={40} />
+        <Field name="bocw_valid_until" label={f("bocw_valid_until")} type="date" />
       </div>
       <h2>{t("documentsReceived")}</h2>
       <p className="muted">{t("documentsHint")}</p>
@@ -138,7 +142,8 @@ export async function Duplicates({ user }: ScreenProps) {
 }
 
 export async function Approvals() {
-  const [people, corrections, { f, v, t, name, date }] = await Promise.all([read<PersonRow[]>("list_persons"), read<Correction[]>("list_corrections"), words()]);
+  const [people, corrections, referrals, trips, { f, v, t, name, date }] = await Promise.all([read<PersonRow[]>("list_persons"), read<Correction[]>("list_corrections"), read<Referral[]>("list_referrals"), read<Trip[]>("list_trips"), words()]);
+  const closures = referrals.filter((r) => r.status === "closure_requested");
   const waiting = people.filter((p) => p.status === "provisional");
   const count = (status: string) => people.filter((p) => p.status === status).length;
   // shortcut: one read per waiting record, newest 20; add a single list function if centres queue more.
@@ -167,6 +172,14 @@ export async function Approvals() {
           </li>
         ))}
       </ul>
+      {closures.length > 0 && (
+        <>
+          <h2>{t("closuresToVerify")}</h2>
+          <ReferralTable referrals={closures} role="supervisor" empty="" />
+          <p className="links"><Link href={`/${slugFor("S22")}`}>{t("verifyClosure")}</Link></p>
+        </>
+      )}
+      <TripApprovals trips={trips.filter((x) => x.status === "awaiting_approval")} />
       {corrections.length > 0 && <h2>{t("correctionRequests")}</h2>}
       <ul className="stack">
         {corrections.map((c) => (

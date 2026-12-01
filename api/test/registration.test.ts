@@ -119,26 +119,14 @@ test("a worker changes only optional consent, and each choice is kept", async ()
   assert.equal((await t.db.query("select * from consents where person_id = $1 and purpose = 'notices'", [first])).rows.length, 3);
 });
 
-test("configuration: maker proposes, a different checker approves, and the new threshold applies", async () => {
+test("only the Administrator changes rules, and a saved rule applies at once", async () => {
   await rejects(call(DISTRICT, "propose_intake_config", { duplicate_threshold: 95, required: [] }), /not_permitted/);
   await rejects(call(ADMIN, "propose_intake_config", { duplicate_threshold: 10, required: [] }), /invalid_value/);
   await rejects(call(ADMIN, "propose_intake_config", { duplicate_threshold: 95, required: ["password"] }), /invalid_value/);
   await call(ADMIN, "propose_intake_config", { duplicate_threshold: 100, required: ["gender", "mobile"] });
-  await rejects(call(ADMIN, "propose_intake_config", { duplicate_threshold: 90, required: [] }), /draft_pending/);
-  const draft = (await call<any[]>(DISTRICT, "list_config"))[0];
-  await rejects(call(ADMIN, "decide_config", { config_id: draft.id, decision: "active", reason: "Approve own" }), /not_permitted/);
-  // Still the old rule until approved.
-  await call(REG, "register_person", person({ name_en: "Gudise Ramana", mobile: "", dob: "" }));
-  await call(DISTRICT, "decide_config", { config_id: draft.id, decision: "active", reason: "Agreed for field use" });
   await rejects(call(REG, "register_person", person({ name_en: "Gudise Ramana", mobile: "" })), /missing_fields:mobile/);
   // Name plus mobile scores below 100, so no review is raised any more.
   assert.equal((await call(REG, "register_person", person({ name_en: "Nalla Siva Kumari", dob: "1991-01-01" }))).matches, 0);
-  const versions = await call<any[]>(ADMIN, "list_config");
-  assert.deepEqual(versions.filter((v) => v.key === "intake").map((v) => v.status), ["active", "retired"]);
-});
-
-test("a draft created by the approver cannot be approved by them", async () => {
-  await t.db.query("insert into config_versions (key, version, value, created_by) values ('intake', 9, '{}', $1)", [DISTRICT]);
-  const draft = (await call<any[]>(DISTRICT, "list_config"))[0];
-  await rejects(call(DISTRICT, "decide_config", { config_id: draft.id, decision: "active", reason: "Self approval" }), /own_record/);
+  const versions = (await call<any[]>(ADMIN, "list_config")).filter((v) => v.key === "intake");
+  assert.deepEqual(versions.map((v) => v.status), ["active", "retired"]);
 });

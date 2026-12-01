@@ -6,7 +6,7 @@ export const CENTRES = [
 ];
 
 /** One sign-in account per role. Used by the sign-in page and by the account setup script. */
-export const ACCOUNTS: { role: Role; en: string; te: string; centre: string }[] = [
+const LIST: { role: Role; en: string; te: string; centre: string }[] = [
   { role: "admin", en: "Kollu Pavan Kumar", te: "కొల్లు పవన్ కుమార్", centre: "S12" },
   { role: "registration", en: "Kancharla Ravi Teja", te: "కంచర్ల రవితేజ", centre: "S12" },
   { role: "supervisor", en: "Madala Venkata Krishna", te: "మాదాల వెంకట కృష్ణ", centre: "S12" },
@@ -22,4 +22,7 @@ export const ACCOUNTS: { role: Role; en: string; te: string; centre: string }[] 
   { role: "worker", en: "Nalla Siva Kumar", te: "నల్లా శివ కుమార్", centre: "S12" },
 ];
 
-export const emailFor = (role: Role) => `${role}@accounts.ilac.local`;
+/** `id` is the username. */
+export const ACCOUNTS = LIST.map((a) => ({ ...a, id: a.role as string }));
+export const isAccount = (v: unknown): v is string => ACCOUNTS.some((a) => a.id === v);
+export const emailFor = (id: string) => `${id}@accounts.ilac.local`;

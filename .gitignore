@@ -5,3 +5,6 @@ dist/
 !.env.example
 *.tsbuildinfo
 .vercel
+.venv/
+backups/
+__pycache__/
