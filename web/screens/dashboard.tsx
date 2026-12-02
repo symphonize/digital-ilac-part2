@@ -8,6 +8,7 @@ import { RuleText } from "./config";
 import { CounsellorHome } from "./counselling";
 import { EmployerHome, EmploymentHome } from "./employment";
 import { Figures } from "./figures";
+import { FOLLOW_UP_ROLES, FollowUps } from "./followups";
 import { ReferralTable } from "./referrals";
 import { TrainingHome } from "./training";
 import { WorkerHome } from "./worker";
@@ -46,7 +47,7 @@ async function RoleFigures({ role }: { role: Role }) {
     const [accounts, config, activity] = await Promise.all([read<Account[]>("list_accounts"), read<ConfigVersion[]>("list_config"), read<Activity[]>("list_activity")]);
     return (
       <>
-        <Figures items={[[t("activeAccounts"), count(accounts, (a) => a.active)], [t("rulesInUse"), count(config, (c) => c.status === "active")]]} />
+        <Figures items={[[t("activeAccounts"), count(accounts, (a) => a.active)], [t("rulesInUse"), count(config, (c) => c.status === "active")]]} hrefs={[`/${slugFor("S04")}`, `/${slugFor("S05")}`]} />
         <Section title={t("rulesInUse")}>
           <div className="table-wrap"><table>
             <thead><tr><th>{t("rules")}</th><th>{t("version")}</th><th>{t("settings")}</th></tr></thead>
@@ -69,7 +70,7 @@ async function RoleFigures({ role }: { role: Role }) {
     const [people, field, cases] = await Promise.all([read<PersonRow[]>("list_persons"), read<FieldRecord[]>("list_field_records"), read<DuplicateCase[]>("list_duplicates")]);
     return (
       <>
-        <Figures items={[[t("workersRegistered"), count(people, (p) => p.status !== "linked")], [t("provisional"), count(people, (p) => p.status === "provisional")], [t("duplicatesOpen"), count(cases, (c) => c.status === "open"), true], [t("fieldRecords"), field.length], [t("heldForReview"), count(field, (r) => r.status === "conflict"), true]]} />
+        <Figures items={[[t("workersRegistered"), count(people, (p) => p.status !== "linked")], [t("provisional"), count(people, (p) => p.status === "provisional")], [t("duplicatesOpen"), count(cases, (c) => c.status === "open"), true], [t("fieldRecords"), field.length], [t("heldForReview"), count(field, (r) => r.status === "conflict"), true]]} hrefs={[`/${slugFor("S10")}`, `/${slugFor("S10")}`, `/${slugFor("S14")}`, `/${slugFor("S18")}`, `/${slugFor("S18")}`]} />
         <Section title={t("recentRegistrations")}><PeopleTable people={people.slice(0, 8)} screen="S13" empty={empty} /></Section>
       </>
     );
@@ -78,7 +79,7 @@ async function RoleFigures({ role }: { role: Role }) {
     const [people, cases, corrections, field, list, trips] = await Promise.all([read<PersonRow[]>("list_persons"), read<DuplicateCase[]>("list_duplicates"), read<Correction[]>("list_corrections"), read<FieldRecord[]>("list_field_records"), referrals(), read<Trip[]>("list_trips")]);
     return (
       <>
-        <Figures items={[[t("recordsToVerify"), count(people, (p) => p.status === "provisional"), true], [t("duplicatesOpen"), count(cases, (c) => c.status === "open"), true], [t("correctionRequests"), corrections.length, true], [t("heldForReview"), count(field, (r) => r.status === "conflict"), true], [t("closuresToVerify"), count(list, (r) => r.status === "closure_requested"), true], [t("overdueReferrals"), count(list, (r) => r.overdue), true], [t("tripsToApprove"), count(trips, (x) => x.status === "awaiting_approval"), true]]} />
+        <Figures items={[[t("recordsToVerify"), count(people, (p) => p.status === "provisional"), true], [t("duplicatesOpen"), count(cases, (c) => c.status === "open"), true], [t("correctionRequests"), corrections.length, true], [t("heldForReview"), count(field, (r) => r.status === "conflict"), true], [t("closuresToVerify"), count(list, (r) => r.status === "closure_requested"), true], [t("overdueReferrals"), count(list, (r) => r.overdue), true], [t("tripsToApprove"), count(trips, (x) => x.status === "awaiting_approval"), true]]} hrefs={[`/${slugFor("S15")}`, `/${slugFor("S14")}`, `/${slugFor("S15")}`, `/${slugFor("S18")}`, `/${slugFor("S22")}`, `/${slugFor("S22")}`, `/${slugFor("S15")}`]} />
         <Section title={t("referralsNeedingAttention")}><ReferralTable referrals={list.filter((r) => r.overdue || r.status === "closure_requested")} role={role} empty={t("nothingToApprove")} /></Section>
         <Section title={t("recordsToVerify")}><PeopleTable people={people.filter((p) => p.status === "provisional" || p.status === "review")} screen={canOpen(role, "S13") ? "S13" : "S15"} empty={t("nothingToApprove")} /></Section>
       </>
@@ -88,7 +89,7 @@ async function RoleFigures({ role }: { role: Role }) {
     const [list, requests] = await Promise.all([referrals(), read<ServiceRequest[]>("list_requests")]);
     return (
       <>
-        <Figures items={[[t("openReferrals"), count(list, isOpen)], [t("returnedToYou"), count(list, (r) => r.status === "returned"), true], [t("overdueReferrals"), count(list, (r) => r.overdue), true], [t("readyForClosure"), count(list, (r) => r.status === "decided"), true], [t("workerRequests"), count(requests, (q) => q.status === "open"), true]]} />
+        <Figures items={[[t("openReferrals"), count(list, isOpen)], [t("returnedToYou"), count(list, (r) => r.status === "returned"), true], [t("overdueReferrals"), count(list, (r) => r.overdue), true], [t("readyForClosure"), count(list, (r) => r.status === "decided"), true], [t("workerRequests"), count(requests, (q) => q.status === "open"), true]]} hrefs={[`/${slugFor("S20")}`, `/${slugFor("S20")}?status=returned`, `/${slugFor("S20")}?overdue=yes`, `/${slugFor("S22")}`, `/${slugFor("S20")}`]} />
         <Section title={t("openReferrals")}><ReferralTable referrals={list.filter(isOpen)} role={role} empty={empty} /></Section>
       </>
     );
@@ -97,7 +98,7 @@ async function RoleFigures({ role }: { role: Role }) {
     const list = await referrals();
     return (
       <>
-        <Figures items={[[t("toAcknowledge"), count(list, (r) => r.status === "submitted"), true], [t("toDecide"), count(list, (r) => r.status === "acknowledged"), true], [t("returnedByYou"), count(list, (r) => r.status === "returned")], [t("overdueReferrals"), count(list, (r) => r.overdue), true], [t("decided"), count(list, (r) => !!r.outcome)]]} />
+        <Figures items={[[t("toAcknowledge"), count(list, (r) => r.status === "submitted"), true], [t("toDecide"), count(list, (r) => r.status === "acknowledged"), true], [t("returnedByYou"), count(list, (r) => r.status === "returned")], [t("overdueReferrals"), count(list, (r) => r.overdue), true], [t("decided"), count(list, (r) => !!r.outcome)]]} hrefs={[`/${slugFor("S36")}`, `/${slugFor("S36")}`, `/${slugFor("S36")}`, `/${slugFor("S36")}`, `/${slugFor("S36")}`]} />
         <Section title={t("assignedReferrals")}><ReferralTable referrals={list} role={role} empty={empty} /></Section>
       </>
     );
@@ -106,7 +107,7 @@ async function RoleFigures({ role }: { role: Role }) {
     const list = await referrals();
     return (
       <>
-        <Figures items={[[t("openReferrals"), count(list, isOpen)], [t("overdueReferrals"), count(list, (r) => r.overdue), true], [t("escalatedReferrals"), count(list, (r) => !!r.escalated_at && isOpen(r)), true], [t("closedReferrals"), count(list, (r) => r.status === "closed")]]} />
+        <Figures items={[[t("openReferrals"), count(list, isOpen)], [t("overdueReferrals"), count(list, (r) => r.overdue), true], [t("escalatedReferrals"), count(list, (r) => !!r.escalated_at && isOpen(r)), true], [t("closedReferrals"), count(list, (r) => r.status === "closed")]]} hrefs={[`/${slugFor("S34")}`, `/${slugFor("S34")}`, `/${slugFor("S34")}`, `/${slugFor("S34")}`]} />
         <Section title={t("referralsNeedingAttention")}><ReferralTable referrals={list.filter((r) => isOpen(r) && (r.overdue || r.escalated_at))} role={role} empty={t("noEscalations")} /></Section>
         <Section title={t("openReferrals")}><ReferralTable referrals={list.filter(isOpen)} role={role} empty={empty} /></Section>
       </>
@@ -120,7 +121,7 @@ async function RoleFigures({ role }: { role: Role }) {
     const people = await read<PersonRow[]>("list_persons");
     return (
       <>
-        <Figures items={[[t("workersAtYourCentre"), people.length]]} />
+        <Figures items={[[t("workersAtYourCentre"), count(people, (p) => p.status !== "linked")]]} hrefs={[`/${slugFor("S38")}`]} />
         <Section title={t("workersAtYourCentre")}><PeopleTable people={people} screen="S38" empty={empty} /></Section>
       </>
     );
@@ -128,7 +129,7 @@ async function RoleFigures({ role }: { role: Role }) {
   const sources = await read<Source[]>("list_sources");
   return (
     <>
-      <Figures items={[[t("publishedSources"), count(sources, (x) => x.status === "published")], [t("draftVersions"), count(sources, (x) => x.versions.some((y) => y.status === "draft")), true], [t("withdrawnSources"), count(sources, (x) => x.status === "withdrawn")]]} />
+      <Figures items={[[t("publishedSources"), count(sources, (x) => x.status === "published")], [t("draftVersions"), count(sources, (x) => x.versions.some((y) => y.status === "draft")), true], [t("withdrawnSources"), count(sources, (x) => x.status === "withdrawn")]]} hrefs={[`/${slugFor("S06")}`, `/${slugFor("S06")}`, `/${slugFor("S06")}`]} />
       <Section title={t("knowledgeSources")}>
         {sources.length === 0 ? <p className="panel">{empty}</p> : <ul className="panel rows">{sources.map((x) => <li key={x.id}><span className="mono">{x.reference}</span><span><Link href={`/${slugFor("S06")}`}>{name({ name_en: x.title_en, name_te: x.title_te })}</Link></span><Chip value={x.status === "published" ? "verified" : x.status === "withdrawn" ? "rejected" : "pending"} label={v(`source_${x.status}`)} /></li>)}</ul>}
       </Section>
@@ -146,6 +147,7 @@ export async function Dashboard({ user }: ScreenProps) {
         <p className="muted">{v(`role_${user.role}`)} · {roles(`${user.role}.duty`)}</p>
       </div>
       <RoleFigures role={user.role} />
+      {FOLLOW_UP_ROLES.includes(user.role) && <FollowUps role={user.role} limit={5} />}
     </>
   );
 }
@@ -154,6 +156,8 @@ export async function WorkAndActivity({ user }: ScreenProps) {
   const [activity, { t }] = await Promise.all([read<Activity[]>("list_activity"), words()]);
   return (
     <>
+      {FOLLOW_UP_ROLES.includes(user.role) && <FollowUps role={user.role} />}
+      <h2>{t("recentActivity")}</h2>
       <p className="muted">{t(user.role === "admin" ? "activityAll" : "activityOwn")}</p>
       <ActivityTable rows={activity} />
     </>

@@ -109,3 +109,15 @@ test("activity is the caller's own; the administrator sees all", async () => {
   assert.equal((await call<any[]>(DEPT, "list_accounts")).length, 1);
   assert.equal((await call<any[]>(FAC, "list_persons")).length, 1);
 });
+
+test("a department officer with no department sees every referral, and the system issues the acknowledgement number", async () => {
+  await t.db.exec(`update profiles set department = null where id = '${OTHERDEPT}'`);
+  await call(FAC, "create_referral", { person_id: person, department: "education", scheme: "School fee support", need: "Fee support for a child", consent: "true" });
+  const seen = await call<any[]>(OTHERDEPT, "list_referrals");
+  const education = seen.find((r) => r.department === "education");
+  assert.ok(education && seen.some((r) => r.department === "labour"));
+  await call(OTHERDEPT, "department_action", { referral_id: education.id, action_taken: "acknowledge" });
+  assert.match((await call<any>(OTHERDEPT, "get_referral", { id: education.id })).ack_reference, /^ACK\/EDU\/\d{4}\/\d{6}$/);
+  await no(call(OTHERDEPT, "department_action", { referral_id: education.id, action_taken: "acknowledge", ack_reference: "x" }), /wrong_stage/);
+  await t.db.exec(`update profiles set department = 'education' where id = '${OTHERDEPT}'`);
+});

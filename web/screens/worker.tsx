@@ -5,21 +5,22 @@ import { ActionForm } from "@/components/ActionForm";
 import { read } from "@/lib/api";
 import { slugFor } from "@/lib/pages";
 import { Figures } from "./figures";
-import { renewalDue } from "./registry-extra";
+import { renewalDue } from "@/lib/bocw";
 import type { Appointment, Batch, JobEvent, Offer, Record360, Referral, ServiceRequest, Trip, Vacancy } from "./types";
 import { Chip, words } from "./ui";
 
 /** The worker's offers; an open offer can be accepted or declined here. */
 async function Offers({ offers }: { offers: Offer[] }) {
-  const { v, t, date } = await words();
+  const { v, t, date, wage } = await words();
   if (!offers.length) return <p className="panel">{t("noOffersYet")}</p>;
   return (
     <ul className="stack">
       {offers.map((o) => (
         <li key={o.id} className="panel">
           <div className="card-head"><h3>{o.job_role} · {o.employer}</h3><Chip value={o.status} label={v(`offer_${o.status}`)} /></div>
-          <p>{o.wage} · {o.location} <span className="mono muted">{o.ref}</span></p>
-          {o.joined_on && <p className="muted">{t("joinedOn", { date: date(o.joined_on) })}</p>}
+          <p>{wage(o)} · {o.location} <span className="mono muted">{o.ref}</span></p>
+          {o.accepted_at && <p className="muted">{t("acceptedOn", { date: date(o.accepted_at) })}</p>}
+          {o.joined_on && <p className="muted">{t(o.status === "joined" ? "joinedOn" : "joiningOn", { date: date(o.joined_on) })}</p>}
           {o.status === "offered" && (
             <ActionForm action="respond_offer" className="step">
               <input type="hidden" name="offer_id" value={o.id} />
@@ -37,7 +38,7 @@ async function Offers({ offers }: { offers: Offer[] }) {
 }
 
 export async function MyJobs() {
-  const [offers, vacancies, events, batches, trips, { v, t, date }] = await Promise.all([
+  const [offers, vacancies, events, batches, trips, { v, t, date, wage }] = await Promise.all([
     read<Offer[]>("list_offers"), read<Vacancy[]>("list_vacancies"), read<JobEvent[]>("list_events"), read<Batch[]>("list_batches"), read<Trip[]>("list_trips"), words()]);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
   const notices = vacancies.filter((x) => x.status === "open");
@@ -47,7 +48,7 @@ export async function MyJobs() {
       <h2>{t("myOffers")}</h2>
       <Offers offers={offers} />
       <h2>{t("jobNotices")}</h2>
-      {notices.length === 0 ? <p className="panel">{t("noVacancies")}</p> : <ul className="panel rows">{notices.map((x) => <li key={x.id}><span><strong>{x.job_role}</strong> · {x.employer}</span><span>{x.wage} · {x.location}</span>{x.skills && <span className="muted">{x.skills}</span>}</li>)}</ul>}
+      {notices.length === 0 ? <p className="panel">{t("noVacancies")}</p> : <ul className="panel rows">{notices.map((x) => <li key={x.id}><span><strong>{x.job_role}</strong> · {x.employer}</span><span>{wage(x)} · {x.location}</span>{x.skills && <span className="muted">{x.skills}</span>}</li>)}</ul>}
       {melas.length > 0 && (
         <>
           <h2>{t("upcomingMelas")}</h2>
@@ -116,7 +117,7 @@ export async function WorkerHome() {
           <a className="btn btn-main" href="/print/e-card" target="_blank"><CreditCard aria-hidden="true" />{t("printCard")}</a>
         </div>
       </section>
-      <Figures items={[[t("awaitingYourAnswer"), waiting.length, true], [t("myTraining"), trainings.length], [t("openReferrals"), referrals.filter((r) => r.status !== "closed").length], [t("myRequests"), requests.length], [t("documentsPending"), record.documents.filter((d) => d.status === "pending").length, true]]} />
+      <Figures items={[[t("awaitingYourAnswer"), waiting.length, true], [t("myTraining"), trainings.length], [t("openReferrals"), referrals.filter((r) => r.status !== "closed").length], [t("myRequests"), requests.length], [t("documentsPending"), record.documents.filter((d) => d.status === "pending").length, true]]} hrefs={[`/${slugFor("S41")}`, `/${slugFor("S41")}`, `/${slugFor("S40")}`, `/${slugFor("S40")}`, `/${slugFor("S39")}`]} />
       {waiting.length > 0 && (<><h2>{t("awaitingYourAnswer")}</h2><Offers offers={waiting} /></>)}
       <div className="split">
         <section className="panel">

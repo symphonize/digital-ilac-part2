@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/ActionForm";
 import { RecordPicker } from "@/components/RecordPicker";
+import { WorkerPick } from "@/components/WorkerPick";
 import { read } from "@/lib/api";
 import { slugFor } from "@/lib/pages";
 import { Figures } from "./figures";
@@ -10,10 +11,11 @@ import { Chip, Field, Select, words } from "./ui";
 
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 const openPositions = (list: Vacancy[]) => list.filter((x) => x.status === "open").reduce((sum, x) => sum + Math.max(0, x.positions - x.filled), 0);
+const filledPositions = (list: Vacancy[]) => list.reduce((sum, x) => sum + x.filled, 0);
 const count = (list: Offer[], status: string) => list.filter((o) => o.status === status).length;
 
 export async function VacancyTable({ vacancies, manage }: { vacancies: Vacancy[]; manage?: boolean }) {
-  const { f, v, t } = await words();
+  const { f, v, t, wage } = await words();
   if (!vacancies.length) return <p className="panel">{t("noVacancies")}</p>;
   return (
     <div className="table-wrap">
@@ -24,7 +26,7 @@ export async function VacancyTable({ vacancies, manage }: { vacancies: Vacancy[]
             <tr key={x.id}>
               <td className="mono">{x.ref}</td>
               <td>{x.job_role}{x.skills && <><br /><span className="muted">{x.skills}</span></>}</td>
-              <td>{x.employer}</td><td>{x.wage}</td>
+              <td>{x.employer}</td><td>{wage(x)}</td>
               <td>{x.location}{x.worksite && <><br /><span className="muted">{x.worksite}</span></>}</td>
               <td>{x.filled} / {x.positions}</td>
               <td><Chip value={x.status === "open" ? "active" : "cancelled"} label={v(`vac_${x.status}`)} /></td>
@@ -46,15 +48,16 @@ export async function VacancyTable({ vacancies, manage }: { vacancies: Vacancy[]
 
 /** Each offer with the step the officer or employer can take next. */
 export async function OfferList({ offers, empty }: { offers: Offer[]; empty: string }) {
-  const { f, v, t, date } = await words();
+  const { f, v, t, date, wage } = await words();
   if (!offers.length) return <p className="panel">{empty}</p>;
   return (
     <ul className="stack">
       {offers.map((o) => (
         <li key={o.id} className="panel">
           <div className="card-head"><h3>{o.person_name} <span className="mono muted">{o.person_ref}</span></h3><Chip value={o.status} label={v(`offer_${o.status}`)} /></div>
-          <p>{o.ref} · {o.job_role} · {o.employer} · {o.wage}</p>
-          {o.joined_on && <p className="muted">{t("joinedOn", { date: date(o.joined_on) })} · {o.joining_evidence}</p>}
+          <p>{o.ref} · {o.job_role} · {o.employer} · {wage(o)}{o.event && ` · ${o.event}`}</p>
+          {o.accepted_at && <p className="muted">{t("acceptedOn", { date: date(o.accepted_at) })}</p>}
+          {o.joined_on && <p className="muted">{t(o.status === "joined" ? "joinedOn" : "joiningOn", { date: date(o.joined_on) })} · {o.joining_evidence}</p>}
           {o.note && <p className="muted">{o.note}</p>}
           {o.status === "offered" && <p className="muted">{t("awaitingWorker")}</p>}
           {o.status === "referred" && (
@@ -71,9 +74,10 @@ export async function OfferList({ offers, empty }: { offers: Offer[]; empty: str
               <ActionForm action="offer_step" className="step">
                 <input type="hidden" name="offer_id" value={o.id} />
                 <div className="form-grid">
-                  <Field name="joined_on" id={`on-${o.id}`} label={f("joined_on")} type="date" required max={today()} defaultValue={today()} />
+                  <Field name="joined_on" id={`on-${o.id}`} label={t("joiningDate")} type="date" required min={o.accepted_at ? o.accepted_at.slice(0, 10) : undefined} defaultValue={o.joined_on ?? today()} />
                   <Field name="evidence" id={`ev-${o.id}`} label={t("joiningEvidence")} required minLength={3} maxLength={120} />
                 </div>
+                <p className="muted">{t("joiningDateHelp")}</p>
                 <button className="btn btn-main" name="step" value="joined">{t("confirmJoining")}</button>
               </ActionForm>
               <ActionForm action="offer_step" className="step">
@@ -86,6 +90,31 @@ export async function OfferList({ offers, empty }: { offers: Offer[]; empty: str
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Positions filled at a job mela, and every spot offer made there. */
+async function SpotOffers({ offers, vacancies }: { offers: Offer[]; vacancies: Vacancy[] }) {
+  const { v, t, date, wage } = await words();
+  const spot = offers.filter((o) => o.event_id);
+  return (
+    <>
+      <h2>{t("spotOffers")}</h2>
+      <Figures items={[[t("positionsFilled"), filledPositions(vacancies)], [t("spotOffers"), spot.length], [t("offersAccepted"), spot.filter((o) => ["accepted", "joined"].includes(o.status)).length]]} />
+      {spot.length === 0 ? <p className="panel">{t("noSpotOffers")}</p> : (
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>{t("jobMela")}</th><th>{t("vacancy")}</th><th>{t("registeredWorker")}</th><th>{t("acceptedOnHead")}</th><th>{t("joiningHead")}</th><th>{t("result")}</th></tr></thead>
+            <tbody>{spot.map((o) => (
+              <tr key={o.id}>
+                <td>{o.event}</td><td>{o.job_role}<br /><span className="muted">{wage(o)}</span></td><td>{o.person_name}<br /><span className="muted mono">{o.person_ref}</span></td>
+                <td>{o.accepted_at ? date(o.accepted_at) : "—"}</td><td>{o.joined_on ? date(o.joined_on) : "—"}</td><td><Chip value={o.status} label={v(`offer_${o.status}`)} /></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -112,7 +141,7 @@ async function SiteRecords({ sites, vacancies, registry }: { sites: Worksite[]; 
 }
 
 async function VacancyForm({ employers, sites }: { employers?: Employer[]; sites?: Worksite[] }) {
-  const { f, t } = await words();
+  const { f, v, t } = await words();
   return (
     <ActionForm action="add_vacancy" className="panel" reset>
       <div className="card-head"><h2>{t("addVacancy")}</h2></div>
@@ -121,7 +150,8 @@ async function VacancyForm({ employers, sites }: { employers?: Employer[]; sites
         <Field name="job_role" label={f("job_role")} required minLength={2} maxLength={120} />
         <Field name="skills" label={f("skills")} maxLength={200} />
         <Field name="positions" label={f("positions")} type="number" required min={1} max={5000} />
-        <Field name="wage" label={f("wage")} required minLength={2} maxLength={80} />
+        <Field name="wage_amount" label={t("wageAmount")} type="number" required min={1} max={99999999} step="0.01" inputMode="decimal" />
+        <Select name="wage_period" label={t("wagePeriod")} required options={["day", "week", "month"].map((k) => [k, v(`wage_per_${k}`)])} />
         <Field name="location" label={f("location")} required minLength={3} maxLength={200} />
         {sites && <Select name="worksite_id" label={t("siteName")} blank options={sites.map((s) => [s.id, `${s.name} · ${s.ref}`])} />}
       </div>
@@ -180,7 +210,8 @@ export async function JobMela({ query }: ScreenProps) {
             <ActionForm action="register_for_event" className="panel" key={`reg-${event.id}`} reset>
               <div className="card-head"><h2>{t("registerWorker")}</h2></div>
               <input type="hidden" name="event_id" value={event.id} />
-              <Select name="person_id" id="register-person" label={f("worker_ref")} required blank options={candidates.filter((c) => !registered.has(c.id)).map(person)} />
+              <WorkerPick name="person_id" id="register-person" label={f("worker_ref")} placeholder={t("typeWorker")} none={t("noWorkerMatch")}
+                options={candidates.filter((c) => !registered.has(c.id)).map((c) => ({ id: c.id, name: name(c), ref: c.ref, extra: c.occupation ?? undefined }))} />
               <button className="btn btn-main">{t("register")}</button>
               {event.registrations.length > 0 && <ul className="rows">{event.registrations.map((r) => <li key={r.person_id}><span>{t("token", { n: r.token })} · {r.person_name}</span><span className="mono muted">{r.person_ref}</span></li>)}</ul>}
             </ActionForm>
@@ -226,6 +257,7 @@ export async function EmployerWorkspace() {
       <VacancyTable vacancies={vacancies} manage />
       <VacancyForm sites={sites} />
       <SiteRecords sites={sites} vacancies={vacancies} />
+      <SpotOffers offers={offers} vacancies={vacancies} />
       <h2>{t("candidatesAndOffers")}</h2>
       <OfferList offers={offers} empty={t("noOffers")} />
     </>
@@ -237,7 +269,7 @@ export async function EmploymentHome() {
   const next = events.filter((e) => e.held_on >= today());
   return (
     <>
-      <Figures items={[[t("employers"), employers.length], [t("openPositions"), openPositions(vacancies)], [t("upcomingMelas"), next.length], [t("awaitingAnswer"), count(offers, "offered"), true], [t("joiningToConfirm"), count(offers, "accepted"), true], [t("workersJoined"), count(offers, "joined")]]} />
+      <Figures items={[[t("employers"), employers.length], [t("openPositions"), openPositions(vacancies)], [t("positionsFilled"), filledPositions(vacancies)], [t("upcomingMelas"), next.length], [t("awaitingAnswer"), count(offers, "offered"), true], [t("joiningToConfirm"), count(offers, "accepted"), true], [t("workersJoined"), count(offers, "joined")]]} hrefs={[`/${slugFor("S23")}`, `/${slugFor("S23")}`, `/${slugFor("S24")}`, `/${slugFor("S24")}`, `/${slugFor("S24")}`, `/${slugFor("S24")}`, `/${slugFor("S24")}`]} />
       <h2>{t("upcomingMelas")}</h2>
       {next.length === 0 ? <p className="panel">{t("noEvents")}</p> : <ul className="panel rows">{next.map((e) => <li key={e.id}><span>{e.name}</span><span>{date(e.held_on)} · {e.venue}</span><span className="muted">{t("places", { used: e.registrations.length, total: e.capacity })}</span></li>)}</ul>}
       <h2>{t("demand")}</h2>
@@ -251,11 +283,12 @@ export async function EmployerHome() {
   const act = offers.filter((o) => o.status === "referred" || o.status === "accepted");
   return (
     <>
-      <Figures items={[[t("openPositions"), openPositions(vacancies)], [t("referredToYou"), count(offers, "referred"), true], [t("awaitingAnswer"), count(offers, "offered")], [t("joiningToConfirm"), count(offers, "accepted"), true], [t("workersJoined"), count(offers, "joined")]]} />
+      <Figures items={[[t("openPositions"), openPositions(vacancies)], [t("positionsFilled"), filledPositions(vacancies)], [t("referredToYou"), count(offers, "referred"), true], [t("awaitingAnswer"), count(offers, "offered")], [t("joiningToConfirm"), count(offers, "accepted"), true], [t("workersJoined"), count(offers, "joined")]]} hrefs={[`/${slugFor("S37")}`, `/${slugFor("S37")}`, `/${slugFor("S37")}`, `/${slugFor("S37")}`, `/${slugFor("S37")}`, `/${slugFor("S37")}`]} />
       <h2>{t("myVacancies")}</h2>
       <VacancyTable vacancies={vacancies} />
       <h2>{t("needsYourAction")}</h2>
       <OfferList offers={act} empty={t("nothingToApprove")} />
+      <SpotOffers offers={offers} vacancies={vacancies} />
     </>
   );
 }

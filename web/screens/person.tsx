@@ -1,32 +1,34 @@
 // S12 household, S13 profile and development plan, S39 the worker's own profile.
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/ActionForm";
-import { RecordPicker } from "@/components/RecordPicker";
 import { ACCOUNTS } from "@/lib/accounts";
 import { read } from "@/lib/api";
 import { slugFor } from "@/lib/pages";
 import { canOpen } from "@/lib/roles";
-import type { HouseholdExtra, PersonRow, Record360, ScreenProps } from "./types";
+import { REGISTRATION_FEE } from "@/lib/fees";
+import type { HouseholdExtra, Payment, PersonRow, Record360, ScreenProps } from "./types";
 import { Documents } from "./documents";
 import { Baseline, Bocw } from "./registry-extra";
+import { Finder } from "./finder";
 import { Chip, Field, Select, words } from "./ui";
 
 const STAFF = ACCOUNTS.filter((a) => a.centre === "S12" && ["registration", "supervisor", "counsellor", "facilitation", "training"].includes(a.role))
   .map((a) => [a.en, a.en] as [string, string]);
 
-/** A dropdown of the centre's records, and the one named in the address. */
+/** Find a worker (search, QR code, or the first ten by name) and open the one named in the address. */
 async function choose(query: ScreenProps["query"], screen: string) {
-  const { t, v, name } = await words();
+  const { t } = await words();
+  const q = (query.q ?? "").trim();
   const [people, record] = await Promise.all([
-    read<PersonRow[]>("list_persons"),
+    read<PersonRow[]>("list_persons", { q, sort: "name" }),
     query.id ? read<Record360 | null>("get_person", { id: query.id }) : null,
   ]);
-  const picker = people.length === 0 ? <p className="panel">{t("noRecords")}</p> : (
-    <RecordPicker path={`/${slugFor(screen)}`} selected={record?.person.id ?? ""} label={t("chooseRecord")} blank={t("chooseBlank")}
-      options={people.map((p) => ({ id: p.id, text: `${name(p)} · ${p.ref} · ${v(p.status)}` }))} />
-  );
-  return { record, picker: <>{picker}{query.id && !record && <p className="notice notice-error">{t("notFound")}</p>}</> };
+  // One match opens straight away; a scanned code always has one.
+  if (!query.id && q && query.open && people.length === 1) redirect(`/${slugFor(screen)}?id=${people[0].id}`);
+  const picker = <><Finder screen={screen} q={q} people={people} open={!!record} />{query.id && !record && <p className="notice notice-error">{t("notFound")}</p>}</>;
+  return { record, picker };
 }
 
 async function Heading({ record, user, screen }: { record: Record360; user: ScreenProps["user"]; screen: string }) {
@@ -118,7 +120,7 @@ export async function Profile({ user, query }: ScreenProps) {
   const inTwoWeeks = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
   const roles = await getTranslations("roles");
   const desk = open && user.role === "registration";
-  const extra = await read<HouseholdExtra>("get_household", { id: p.id });
+  const [extra, payments] = await Promise.all([read<HouseholdExtra>("get_household", { id: p.id }), read<Payment[]>("list_payments", { person_id: p.id })]);
   return (
     <>
       {picker}
@@ -132,6 +134,28 @@ export async function Profile({ user, query }: ScreenProps) {
 
       <h2>{t("documents")}</h2>
       <Documents record={record} receive={desk} />
+
+      {(payments.length > 0 || desk) && (
+        <>
+          <h2>{t("feeTitle")}</h2>
+          {payments.length === 0 ? <p className="panel">{t("feeNone")}</p> : (
+            <ul className="panel rows">
+              {payments.map((x) => <li key={x.id}><span className="mono">{x.ref}</span><span>₹{x.amount} · {v(`fee_${x.mode}`)}</span><span className="mono muted">{x.reference}</span><span className="muted">{time(x.at)} · {x.by_name}</span></li>)}
+            </ul>
+          )}
+          {desk && (
+            <ActionForm action="record_payment" className="panel" reset>
+              <input type="hidden" name="person_id" value={p.id} />
+              <div className="form-grid">
+                <Select name="fee_mode" label={t("feeMode")} required options={["cash", "upi"].map((k) => [k, v(`fee_${k}`)])} />
+                <Field name="fee_amount" label={t("feeAmount")} type="number" required min={1} max={100000} step="0.01" defaultValue={REGISTRATION_FEE} />
+                <Field name="fee_reference" label={t("feeReference")} required minLength={3} maxLength={60} autoComplete="off" />
+              </div>
+              <button className="btn btn-main">{t("recordPayment")}</button>
+            </ActionForm>
+          )}
+        </>
+      )}
 
       <h2>{t("consent")}</h2>
       <ul className="panel rows">
@@ -177,8 +201,11 @@ export async function Profile({ user, query }: ScreenProps) {
         </ActionForm>
       )}
 
-      <h2>{t("history")}</h2>
-      <ol className="panel rows">
+      {(user.role === "supervisor" || user.role === "registration") && (
+        <details className="panel history">
+          <summary><strong>{t("history")}</strong> <span className="muted">· {record.history.length}</span></summary>
+          <ol className="rows">
+
         {record.history.map((h, i) => (
           <li key={i} className="event">
             <strong>{v(`event_${h.action}`)}</strong>
@@ -188,7 +215,9 @@ export async function Profile({ user, query }: ScreenProps) {
           </li>
         ))}
         {record.history.length === 0 && <li>{t("noHistory")}</li>}
-      </ol>
+          </ol>
+        </details>
+      )}
     </>
   );
 }

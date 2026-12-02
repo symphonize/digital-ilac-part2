@@ -3,10 +3,10 @@ import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { requestCode, signInWithPassword, verifyCode } from "../actions";
 
-export type Account = { role: string; label: string; person: string; duty: string; email: string; icon: React.ReactNode };
+export type Account = { role: string; label: string; person: string; duty: string; email: string; mobile?: string; icon: React.ReactNode };
 export type Labels = {
   choose: string; username: string; password: string; submit: string; busy: string; back: string; manual: string;
-  codeTitle: string; codeHint: string; code: string; verify: string; verifying: string; failed: string;
+  codeTitle: string; codeHint: string; code: string; verify: string; verifying: string; failed: string; mobile: string; sendCode: string; codeHintMobile: string;
 };
 
 const DOTS = "••••••••••••"; // stands for the account password, which stays on the server
@@ -22,12 +22,13 @@ export function SignInPanel({ accounts, off, labels }: { accounts: Account[]; of
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const attempt = useRef(0); // going back abandons whatever is still running
-  const quick = !!chosen && username === chosen.email && password === DOTS;
+  const byMobile = !!chosen?.mobile; // a worker signs in with a mobile number and a code
+  const quick = !!chosen && (byMobile ? username.trim() === chosen.mobile : username === chosen.email && password === DOTS);
 
   function start(account: Account | null) {
     attempt.current++;
     setChosen(account);
-    setUsername(account?.email ?? "");
+    setUsername(account?.mobile ?? account?.email ?? "");
     setPassword(account ? DOTS : "");
     setCode("");
     setBusy(false);
@@ -121,17 +122,26 @@ export function SignInPanel({ accounts, off, labels }: { accounts: Account[]; of
       )}
       {step === "details" ? (
         <form onSubmit={submitDetails} className="manual">
-          <label htmlFor="username">{labels.username}</label>
-          <input id="username" className="input" autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} />
-          <label htmlFor="password">{labels.password}</label>
-          <input id="password" type="password" className="input" autoComplete="current-password" required value={password}
-            onFocus={(e) => e.target.select()} onChange={(e) => setPassword(e.target.value)} />
-          <div><button ref={heading} type="submit" className="btn-primary" disabled={busy}>{busy ? labels.busy : labels.submit}</button></div>
+          {byMobile ? (
+            <>
+              <label htmlFor="username">{labels.mobile}</label>
+              <input id="username" className="input" type="tel" inputMode="numeric" autoComplete="tel-national" pattern="[6-9][0-9]{9}" maxLength={10} required value={username} onChange={(e) => setUsername(e.target.value.replace(/\D/g, ""))} />
+            </>
+          ) : (
+            <>
+              <label htmlFor="username">{labels.username}</label>
+              <input id="username" className="input" autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} />
+              <label htmlFor="password">{labels.password}</label>
+              <input id="password" type="password" className="input" autoComplete="current-password" required value={password}
+                onFocus={(e) => e.target.select()} onChange={(e) => setPassword(e.target.value)} />
+            </>
+          )}
+          <div><button ref={heading} type="submit" className="btn-primary" disabled={busy}>{busy ? labels.busy : byMobile ? labels.sendCode : labels.submit}</button></div>
         </form>
       ) : (
         <form onSubmit={submitCode} className="manual">
           <h2><ShieldCheck aria-hidden="true" />{labels.codeTitle}</h2>
-          <p className="muted">{labels.codeHint}</p>
+          <p className="muted">{byMobile ? labels.codeHintMobile : labels.codeHint}</p>
           <label htmlFor="code">{labels.code}</label>
           <input id="code" className="input code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required
             value={code} onChange={(e) => { attempt.current++; setBusy(false); setCode(e.target.value.replace(/\D/g, "")); }} />

@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { PrintButton } from "@/components/PrintButton";
 import { read } from "@/lib/api";
 import { requireUser } from "@/lib/session";
-import { ECard, ECardBack, Qr } from "@/screens/card";
+import { Acknowledgement, ECard, ECardBack } from "@/screens/card";
 import type { Record360 } from "@/screens/types";
 import { words } from "@/screens/ui";
 
@@ -17,8 +17,7 @@ export default async function PrintSheet({ params }: { params: Promise<{ sheet: 
   if (user.role !== "worker") redirect("/dashboard");
   const record = await read<Record360 | null>("get_person");
   if (!record) redirect("/dashboard");
-  const { f, v, t, date, name } = await words();
-  const p = record.person;
+  const { t } = await words();
   return (
     <main className="sheet">
       <div className="actions no-print"><PrintButton label={t("print")} /></div>
@@ -27,17 +26,7 @@ export default async function PrintSheet({ params }: { params: Promise<{ sheet: 
           <figure><ECard record={record} /><figcaption className="no-print">{t("cardFront")}</figcaption></figure>
           <figure><ECardBack record={record} /><figcaption className="no-print">{t("cardBack")}</figcaption></figure>
         </div>
-      ) : (
-        <section className="panel">
-          <h1>{t("ackTitle")}</h1>
-          <p>{t("ackText")}</p>
-          <dl className="kv">
-            {([["ref", p.ref], ["name_en", p.name_en], ["centre", record.centre ? name(record.centre) : "—"], ["created_at", date(p.created_at)], ["status", v(p.status)]] as const)
-              .map(([key, value]) => <div key={key}><dt>{f(key)}</dt><dd>{value}</dd></div>)}
-          </dl>
-          <Qr value={p.ref} label={t("myQr")} />
-        </section>
-      )}
+      ) : <Acknowledgement record={record} />}
     </main>
   );
 }

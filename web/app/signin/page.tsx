@@ -23,10 +23,10 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
     const Icon = ROLE_ICON[a.role];
     return {
       role: a.id, label: roles(`${a.id}.name` as never), duty: roles(`${a.id}.duty` as never), person: locale === "te" ? a.te : a.en,
-      email: emailFor(a.id), icon: <Icon aria-hidden="true" />,
+      email: emailFor(a.id), mobile: a.mobile, icon: <Icon aria-hidden="true" />,
     };
   });
-  const keys = ["choose", "username", "password", "busy", "back", "manual", "codeTitle", "codeHint", "code", "verify", "verifying", "failed"] as const;
+  const keys = ["choose", "username", "password", "busy", "back", "manual", "codeTitle", "codeHint", "code", "verify", "verifying", "failed", "mobile", "sendCode", "codeHintMobile"] as const;
   const labels = { ...(Object.fromEntries(keys.map((k) => [k, t(k)])) as Record<(typeof keys)[number], string>), submit: t("title") };
   return (
     <div className="signin">
