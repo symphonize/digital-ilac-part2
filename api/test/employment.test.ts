@@ -41,6 +41,14 @@ test("an employer adds demand for their own organisation only", async () => {
   await no(call(TRAIN, "add_vacancy", { job_role: "Helper", wage: "500", location: "Here", positions: "2" }), /not_permitted/);
 });
 
+test("a wage is an amount and a period, shown with the rupee sign", async () => {
+  await call(EMPLOYER, "add_vacancy", { job_role: "Painter", wage_amount: "4500", wage_period: "week", location: "Tenali", positions: "2" });
+  const row = (await call<any[]>(EMPLOYER, "list_vacancies")).find((x) => x.job_role === "Painter");
+  assert.deepEqual([row.wage, row.wage_amount, row.wage_period], ["₹4500 per week", 4500, "week"]);
+  await no(call(EMPLOYER, "add_vacancy", { job_role: "Painter", wage_amount: "0", wage_period: "day", location: "Tenali", positions: "2" }), /invalid_value/);
+  await no(call(EMPLOYER, "add_vacancy", { job_role: "Painter", wage_amount: "500", wage_period: "year", location: "Tenali", positions: "2" }), /invalid_value/);
+});
+
 test("officers choose workers without seeing contact details; others see no candidates", async () => {
   const list = await call<any[]>(EMPO, "list_candidates");
   assert.equal(list.length, 2);
@@ -70,6 +78,19 @@ test("offer, acceptance and joining are separate, and joining needs evidence", a
   assert.deepEqual([funnel.registrations.length, funnel.offers, funnel.accepted, funnel.joined], [1, 1, 1, 0]);
   await no(call(OTHEREMP, "offer_step", { offer_id: offer.id, step: "joined", joined_on: day(0), evidence: "Muster" }), /not_found/);
   await no(call(EMPLOYER, "offer_step", { offer_id: offer.id, step: "joined", joined_on: day(0) }), /missing_fields/);
+  assert.ok((await call<any[]>(WORKER, "list_offers"))[0].accepted_at, "the acceptance time is kept");
+  // A joining date ahead of today keeps the offer accepted until the day comes.
+  await call(EMPLOYER, "offer_step", { offer_id: offer.id, step: "joined", joined_on: day(10), evidence: "Reporting letter 7" });
+  let kept = (await call<any[]>(WORKER, "list_offers"))[0];
+  assert.deepEqual([kept.status, kept.joined_on], ["accepted", day(10)]);
+  // The worker is told at each step, and can mark the notices read.
+  const kinds = (await call<any[]>(WORKER, "list_notifications")).map((n) => n.kind);
+  assert.deepEqual(kinds.slice(0, 3), ["joining_date", "offer_made", "mela_registered"]);
+  assert.equal((await call<any[]>(WORKER, "list_notifications")).filter((n) => n.unread).length, 3);
+  await no(call(EMPLOYER, "list_notifications"), /not_permitted/);
+  await call(WORKER, "read_notifications");
+  assert.equal((await call<any[]>(WORKER, "list_notifications")).filter((n) => n.unread).length, 0);
+  assert.equal((await call<any[]>(EMPO, "list_events"))[0].joined, 0);
   await call(EMPLOYER, "offer_step", { offer_id: offer.id, step: "joined", joined_on: day(0), evidence: "Muster roll 12" });
   funnel = (await call<any[]>(EMPO, "list_events"))[0];
   assert.equal(funnel.joined, 1);
@@ -105,17 +126,21 @@ test("departure needs approval; completion needs every boarded passenger account
   await call(TRAIN, "create_trip", trip());
   const made = (await call<any[]>(TRAIN, "list_trips"))[0];
   assert.equal(made.status, "awaiting_approval");
-  await no(call(TRAIN, "record_departure", { trip_id: made.id, boarded: [a, b] }), /not_authorised/);
+  await no(call(TRAIN, "record_departure", { trip_id: made.id, boarded: [a, b], odometer_out: "1000" }), /not_authorised/);
   await no(call(TRAIN, "decide_trip", { trip_id: made.id, decision: "authorised", reason: "Checked" }), /not_permitted/);
   await call(SUP, "decide_trip", { trip_id: made.id, decision: "authorised", reason: "Documents checked" });
-  await call(TRAIN, "record_departure", { trip_id: made.id, boarded: [a, b] });
+  await no(call(TRAIN, "record_departure", { trip_id: made.id, boarded: [a, b] }), /missing_fields/);
+  await call(TRAIN, "record_departure", { trip_id: made.id, boarded: [a, b], odometer_out: "12500" });
   await no(call(TRAIN, "complete_trip", { trip_id: made.id }), /unaccounted/);
   await call(TRAIN, "record_return", { trip_id: made.id, person_id: a, back: "returned" });
   await no(call(TRAIN, "record_return", { trip_id: made.id, person_id: b, back: "other_arrangement" }), /reason_required/);
   await no(call(TRAIN, "complete_trip", { trip_id: made.id }), /unaccounted/);
   await call(TRAIN, "record_return", { trip_id: made.id, person_id: b, back: "other_arrangement", note: "Collected by family" });
-  await call(TRAIN, "complete_trip", { trip_id: made.id });
-  assert.equal((await call<any[]>(SUP, "list_trips"))[0].status, "completed");
+  await no(call(TRAIN, "complete_trip", { trip_id: made.id }), /missing_fields/);
+  await no(call(TRAIN, "complete_trip", { trip_id: made.id, odometer_in: "12400" }), /reading_lower/);
+  await call(TRAIN, "complete_trip", { trip_id: made.id, odometer_in: "12562" });
+  const done = (await call<any[]>(SUP, "list_trips"))[0];
+  assert.deepEqual([done.status, done.odometer_out, done.odometer_in], ["completed", 12500, 12562]);
   // Travel did not create attendance.
   assert.ok((await call<any[]>(TRAIN, "list_batches"))[0].enrolments.every((e: any) => e.status === "enrolled"));
   assert.equal((await call<any[]>(WORKER, "list_trips"))[0].passengers.length, 1);

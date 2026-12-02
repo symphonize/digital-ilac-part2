@@ -17,6 +17,8 @@ async function TripFacts({ trip }: { trip: Trip }) {
   const rows: [string, React.ReactNode][] = [
     [t("batch"), trip.batch], [f("purpose"), trip.purpose], [f("trip_date"), date(trip.trip_date)],
     [f("vehicle_number"), `${trip.vehicle_number} · ${t("seatsUsed", { used: trip.passengers.length, total: trip.seats })}`],
+    [t("odometerOut"), trip.odometer_out != null && `${trip.odometer_out} km`], [t("odometerIn"), trip.odometer_in != null && `${trip.odometer_in} km`],
+    [t("distanceTravelled"), trip.odometer_out != null && trip.odometer_in != null && `${trip.odometer_in - trip.odometer_out} km`],
     [f("driver_name"), trip.driver_name], [f("licence_until"), date(trip.licence_until)], [f("fitness_until"), date(trip.fitness_until)],
     [f("escort_name"), trip.escort_name], [t("rules"), `${v("rules_trip")}, ${t("version")} ${trip.config_version}`],
     [t("decision"), trip.decided_by_name ? `${trip.decided_by_name}: ${trip.decision_reason}` : trip.decision_reason],
@@ -206,6 +208,7 @@ export async function Reconciliation() {
                     <legend>{t("whoBoarded")}</legend>
                     {x.passengers.map((p) => <label key={p.person_id}><input type="checkbox" name="boarded" value={p.person_id} /> {p.person_name} · {p.person_ref}</label>)}
                   </fieldset>
+                  <div className="form-grid"><Field name="odometer_out" id={`out-${x.id}`} label={t("odometerOut")} type="number" required min={0} max={9999999} inputMode="numeric" /></div>
                   <button className="btn btn-main">{t("recordDeparture")}</button>
                 </ActionForm>
               ) : <Manifest trip={x} />}
@@ -225,6 +228,7 @@ export async function Reconciliation() {
                   ))}
                   <ActionForm action="complete_trip" className="step">
                     <input type="hidden" name="trip_id" value={x.id} />
+                    <div className="form-grid"><Field name="odometer_in" id={`in-${x.id}`} label={t("odometerIn")} type="number" required min={x.odometer_out ?? 0} max={9999999} inputMode="numeric" /></div>
                     <button className="btn btn-main">{t("completeTrip")}</button>
                   </ActionForm>
                 </>
@@ -243,7 +247,7 @@ export async function TrainingHome() {
   const status = (list: { status: string }[], s: string) => list.filter((x) => x.status === s).length;
   return (
     <>
-      <Figures items={[[t("batches"), batches.length], [t("workersEnrolled"), all.filter((e) => e.status !== "withdrawn").length], [t("completedTraining"), status(all, "completed")], [t("tripsWaiting"), status(trips, "awaiting_approval")], [t("tripsToDepart"), status(trips, "authorised"), true], [t("tripsToReconcile"), status(trips, "departed"), true]]} />
+      <Figures items={[[t("batches"), batches.length], [t("workersEnrolled"), all.filter((e) => e.status !== "withdrawn").length], [t("completedTraining"), status(all, "completed")], [t("tripsWaiting"), status(trips, "awaiting_approval")], [t("tripsToDepart"), status(trips, "authorised"), true], [t("tripsToReconcile"), status(trips, "departed"), true]]} hrefs={[`/${slugFor("S25")}`, `/${slugFor("S25")}`, `/${slugFor("S25")}`, `/${slugFor("S26")}`, `/${slugFor("S27")}`, `/${slugFor("S27")}`]} />
       <h2>{t("batches")}</h2>
       {batches.length === 0 ? <p className="panel">{t("noBatches")}</p> : <ul className="panel rows">{batches.map((b) => <li key={b.id}><span>{b.title}</span><span>{b.provider} · {date(b.starts_on)}</span><span className="muted">{t("places", { used: active(b).length, total: b.capacity })}</span></li>)}</ul>}
       <h2>{t("trips")}</h2>

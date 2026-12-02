@@ -21,7 +21,7 @@ before(async () => {
     insert into profiles (id, role, name_en, name_te, centre_code) values
       ('${REG}', 'registration', 'Reg', 'R', 'S12'), ('${SUP}', 'supervisor', 'Sup', 'S', 'S12'), ('${ADMIN}', 'admin', 'Adm', 'A', 'S12'),
       ('${DISTRICT}', 'district', 'Dist', 'D', 'S12'), ('${WORKER}', 'worker', 'W', 'W', 'S12'), ('${OTHER}', 'restricted', 'O', 'O', 'S09'),
-      ('${COUNSEL}', 'counsellor', 'C', 'C', 'S12');
+      ('${COUNSEL}', 'counsellor', 'Counsellor', 'C', 'S12');
   `);
 });
 
@@ -94,6 +94,11 @@ test("household and development plan", async () => {
   const full = await call(COUNSEL, "get_person", { id: first });
   assert.equal(full.members.length, 2);
   assert.equal(full.plan.length, 1);
+  // The follow-up shows in the work queue of the person named as responsible, and nobody else's.
+  const mine = await call<any[]>(COUNSEL, "list_follow_ups");
+  assert.deepEqual(mine.map((i) => [i.goal, i.follow_up, i.overdue]), [["Mason level 4", "2099-01-01", false]]);
+  assert.deepEqual(await call(REG, "list_follow_ups"), []);
+  assert.deepEqual(await call(WORKER, "list_follow_ups"), []);
 });
 
 test("another centre sees nothing; a worker sees only their own record and not another adult's details", async () => {
@@ -129,4 +134,35 @@ test("only the Administrator changes rules, and a saved rule applies at once", a
   assert.equal((await call(REG, "register_person", person({ name_en: "Nalla Siva Kumari", dob: "1991-01-01" }))).matches, 0);
   const versions = (await call<any[]>(ADMIN, "list_config")).filter((v) => v.key === "intake");
   assert.deepEqual(versions.map((v) => v.status), ["active", "retired"]);
+});
+
+test("documents are uploaded or scanned, stored once, viewed only by the desk; the fee is recorded with the registration", async () => {
+  const file = "data:image/svg+xml;base64,PHN2Zy8+";
+  await rejects(call(WORKER, "attach_document", { person_id: first, kind: "address", data: file, file_name: "a.svg" }), /not_permitted/);
+  await rejects(call(REG, "attach_document", { person_id: first, kind: "address", data: "data:text/html;base64,PGI+", file_name: "a.html" }), /invalid_value/);
+  await call(REG, "attach_document", { person_id: first, kind: "address", data: file, file_name: "address-scan.svg", source: "scan" });
+  const listed = await call<any[]>(REG, "list_document_files", { person_id: first });
+  assert.deepEqual(listed.map((d) => [d.kind, d.source, d.mime]), [["address", "scan", "image/svg+xml"]]);
+  assert.ok(!("content" in listed[0]));
+  assert.equal((await call(REG, "get_document_file", { person_id: first, kind: "address" })).content, file);
+  await rejects(call(COUNSEL, "get_document_file", { person_id: first, kind: "address" }), /not_permitted/);
+  assert.equal((await call(REG, "get_person", { id: first })).documents.find((d: any) => d.kind === "address").status, "received");
+  await call(SUP, "set_document", { person_id: first, kind: "address", status: "verified" });
+  await rejects(call(REG, "attach_document", { person_id: first, kind: "address", data: file, file_name: "again.svg" }), /wrong_stage/);
+
+  await rejects(call(REG, "record_payment", { person_id: first, fee_mode: "upi", fee_amount: "50", fee_reference: "" }), /missing_fields/);
+  await call(REG, "record_payment", { person_id: first, fee_mode: "upi", fee_amount: "50", fee_reference: "UPI4381920" });
+  const paid = await call<any[]>(REG, "list_payments", { person_id: first });
+  assert.deepEqual(paid.map((x) => [x.amount, x.mode, x.reference]), [[50, "upi", "UPI4381920"]]);
+  await rejects(call(COUNSEL, "record_payment", { person_id: first, fee_mode: "cash", fee_amount: "50", fee_reference: "R-1" }), /not_permitted/);
+});
+
+test("a worker asks for a service for a family member, and the worker list can be sorted by name", async () => {
+  const kin = (await call(WORKER, "get_person", {})).members[0];
+  await call(WORKER, "submit_service_request", { kind: "service", details: "Scholarship for my son", scheme: "Education scholarship", member_id: kin.id });
+  const [req] = await call<any[]>(WORKER, "list_requests");
+  assert.deepEqual([req.scheme, req.member_name], ["Education scholarship", kin.name]);
+  await rejects(call(WORKER, "submit_service_request", { details: "Not my family", member_id: "00000000-0000-0000-0000-0000000000aa" }), /not_found/);
+  const names = (await call<any[]>(REG, "list_persons", { sort: "name" })).map((x) => x.name_en);
+  assert.deepEqual(names, [...names].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())));
 });

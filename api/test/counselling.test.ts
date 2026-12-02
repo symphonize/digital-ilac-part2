@@ -114,7 +114,9 @@ test("BOCW status, validity and renewal", async () => {
   const extra = await call(WORKER, "get_household");
   assert.equal(extra.renewals[0].reference, "RCT-1");
   await no(call(WORKER, "renew_bocw", { person_id: person, reference: "RCT-2", valid_until: day(800) }), /not_permitted/);
-  const made = await call(REG, "register_person", { request_id: "11111111-1111-1111-1111-111111111111", name_en: "Pothula Lakshmi", gender: "female", consent_registration: "true", bocw_status: "registered", bocw_number: "AP/GNT/1002", bocw_valid_until: day(100) });
+  const base = { request_id: "11111111-1111-1111-1111-111111111111", name_en: "Pothula Lakshmi", gender: "female", consent_registration: "true", bocw_status: "registered", bocw_number: "AP/GNT/1002", bocw_valid_until: day(100) };
+  await no(call(REG, "register_person", base), /missing_fields.*bocw_card/);
+  const made = await call(REG, "register_person", { ...base, file_bocw_card: "data:image/svg+xml;base64,PHN2Zy8+", name_bocw_card: "card.svg", source_bocw_card: "scan" });
   assert.equal((await call(REG, "get_person", { id: made.id })).person.bocw_status, "registered");
 });
 
@@ -135,4 +137,10 @@ test("an employer sees only worksites tied to their demand and cannot link anoth
   await no(call(EMPLOYER, "add_vacancy", { ...demand, worksite_id: sites[1].id }), /not_found/);
   await call(EMPLOYER, "add_vacancy", { ...demand, worksite_id: sites[0].id });
   assert.equal((await call<any[]>(EMPLOYER, "list_vacancies"))[0].worksite, "Block C");
+});
+
+test("the worker list shows the Board registration status and can be searched by its number", async () => {
+  const list = await call<any[]>(REG, "list_persons", { q: "AP/GNT/1002" });
+  assert.deepEqual(list.map((x) => [x.bocw_number, x.bocw_status]), [["AP/GNT/1002", "registered"]]);
+  assert.ok((await call<any[]>(REG, "list_persons")).every((x) => "bocw_status" in x && "bocw_valid_until" in x));
 });

@@ -79,3 +79,43 @@ Assistant tests: `.venv\Scripts\python -m unittest test_main` in `ai`.
 - Recovery exports tables and restores them into an embedded PostgreSQL. It is not `pg_dump`, and sign-in accounts and number sequences are not carried over.
 - The assistant service has no Vercel deployment configured.
 
+## BOCW registration display
+
+- The worker registry shows each worker's Board registration status and number, and can be searched by number (`0011_bocw_visibility.sql`).
+- Four states are shown: registered, applied, expired or lapsed, not registered. The facilitation officer sees the state when choosing a worker and is told when a welfare referral is for a worker without a valid registration; the referral is not blocked.
+- Numbers are typed in. There is no import from the Board's own registry, and nothing is checked against its number format.
+- The registration acknowledgement is a branded sheet with the Board header, details, documents, consent, QR code and officer and seal lines.
+
+
+## Review gaps after DEM-01 to DEM-04 (2 Dec)
+Migration `0012_review_gaps.sql` (run it on the Supabase project, then `npm run setup:accounts`).
+
+| Gap | What changed |
+|---|---|
+| Plan follow-up not in the work queue | A follow-up shows on the work queue (S03) and dashboard of the person named as owner (registration, supervisor, counsellor, facilitation, training). Overdue ones are marked. |
+| Linked duplicates still listed twice | A record linked as the same person is hidden from the worker registry and the profile picker; the surviving record is shown once. |
+| DEM-02 dropdown | The worksite choice leads with the construction company: company · site · reference. |
+| DEM-03 department officer saw nothing | The one department officer account now serves every department (no department set means all). A department set on an account still limits it. |
+| Acknowledgement number | The system issues `ACK/<dept>/<year>/<number>` when the officer acknowledges; the officer may type the department's own number instead. Deficiency has four reasons to pick from, or any text. Each referral states who has it and what happens next. |
+| DEM-04 wage | A vacancy takes an amount and a period (day, week, month) and shows ₹ with the period everywhere it appears. |
+| Spot offers and filled positions | The employer workspace and home show positions filled and every spot offer with its job mela. |
+| Joined on | Offers show Accepted on (set when the worker accepts). The joining date may be ahead of today: the offer stays accepted and reads Joining on until the date has come. The worker sees both. |
+| Trip readings | Exit reading is required at departure and arrival reading at completion (not lower than exit); distance travelled is shown. |
+
+Limits: the department officer has no per-department split (one account serves all five); a joining date ahead of today turns to "joined" only when the officer saves it again on or after that day; fuel and route details are not recorded.
+
+## Worker finder, documents, fee, schemes (2 Dec, evening)
+Migration `0013_documents_payments_services.sql`; run it after 0012, then `npm run setup:accounts` (adds twelve workers registered before ILAC, with ILAC and BOCW numbers).
+
+| Request | What changed |
+|---|---|
+| Profile page: search or scan | S13 (and S12, S43) open with Search worker and Scan QR, and list the first ten workers by name. Search takes name, ILAC number (WRK-…), BOCW number or mobile; one match opens straight away; a scanned or typed QR code (`ILAC:WRK-…`) opens that worker. Records linked as the same person are not listed. |
+| Documents | Beside Mark received: Upload document (picture or PDF, reduced to a small file) and Scan document (reads the worker's details onto a page in about six seconds, then stores it in about a second). The file is stored in `document_files`, opened only by the registration desk and supervisor, and marks the document received. |
+| BOCW at intake | Choosing Registered asks for the number, valid-until date and the card (upload or scan), all required, enforced in the database too. |
+| Fee | Intake and the profile record the registration fee: cash or UPI, amount, receipt or UPI transaction number. The default amount is ₹55 and can be changed per payment. |
+| Worker sign-in | The worker account asks for a mobile number and a code; other roles keep username and password. |
+| Services | The worker's request names the person it is for (self or a family member) and the scheme. New S43 Welfare schemes lists nine Board schemes and who in the family is eligible. |
+
+Update: search results appear as you type (Enter opens a single match); Upload attaches the worker's copy at once and Scan opens a pop-up scanner; the fee follows the Mana Mithra description: ILAC access ₹0, e-Shram ₹0, welfare scheme registration ₹55.
+
+Limits: the ₹55 amount follows the description supplied, not a Board order; amounts of benefits other than the ₹50,000 unregistered-worker relief are not shown; "scan" draws the document from the record because no scanner is attached, while the camera and file picker handle real documents; QR reading by camera needs a browser with barcode detection, otherwise the code is typed or read by a barcode scanner.

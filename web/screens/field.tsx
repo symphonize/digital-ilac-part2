@@ -48,7 +48,7 @@ export async function Capture({ user }: ScreenProps) {
   if (!sites.length) return <p className="panel"><a href={`/${slugFor("S16")}`}>{text.addSiteFirst}</a></p>;
   return (
     <FieldCapture owner={user.role} t={text} version={rule.version} required={rule.value.required} link={`/${slugFor("S18")}`}
-      sites={sites.map((s) => ({ id: s.id, name: s.name, text: `${s.name} · ${s.ref}` }))}
+      sites={sites.map((s) => ({ id: s.id, name: s.name, text: `${s.employer} · ${s.name} · ${s.ref}` }))}
       workers={people.filter((p) => p.status !== "linked").map((p) => ({ ref: p.ref, text: `${name(p)} · ${p.ref}` }))} />
   );
 }

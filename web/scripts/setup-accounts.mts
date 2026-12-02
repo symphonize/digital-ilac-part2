@@ -1,6 +1,7 @@
 // Creates (or updates) the centres and the 13 sign-in accounts. Safe to run again.
 import { createClient } from "@supabase/supabase-js";
 import { ACCOUNTS, CENTRES, emailFor } from "../lib/accounts.ts";
+import { legacyWorkers } from "./legacy.mjs";
 import { loadSources } from "./knowledge.mjs";
 
 const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key, QUICK_SIGNIN_PASSWORD: password } = process.env;
@@ -19,7 +20,7 @@ for (const a of ACCOUNTS) {
     ? check(await db.auth.admin.updateUserById(found.id, { password })).data.user
     : check(await db.auth.admin.createUser({ email, password, email_confirm: true })).data.user;
   const district = CENTRES.find((c) => c.code === a.centre)!.district;
-  check(await db.from("profiles").upsert({ id: user!.id, role: a.role, name_en: a.en, name_te: a.te, centre_code: a.centre, district, department: a.role === "department" ? "labour" : null }));
+  check(await db.from("profiles").upsert({ id: user!.id, role: a.role, name_en: a.en, name_te: a.te, centre_code: a.centre, district, department: null }));
   console.log("ready", a.id);
 }
 
@@ -86,6 +87,8 @@ if (!check(await db.from("vacancies").select("id").limit(1)).data!.length) {
   check(await db.from("training_batches").upsert({ centre_code: "S12", title: "Construction site safety", provider: "National Academy of Construction", worksite_id: site.id, vacancy_id: vacancy.id, starts_on: inDays(3), capacity: 30 }, { onConflict: "centre_code,title,starts_on" }));
   console.log("ready vacancy, job mela and training batch");
 }
+// Wages carry an amount and a period.
+check(await db.from("vacancies").update({ wage_amount: 750, wage_period: "day", wage: "₹750 per day" }).is("wage_amount", null).like("wage", "₹750%"));
 
 // DEM-01: the worker's BOCW registration, due for renewal soon, and the household baseline.
 const own = check(await db.from("persons").select("id, ref, bocw_number").eq("user_id", worker.id).single()).data!;
@@ -130,3 +133,45 @@ check(await desk.auth.signInWithPassword({ email: emailFor("publisher"), passwor
 await loadSources(async (name, args) => check(await desk.rpc(name, { p: args })).data);
 await desk.auth.signOut({ scope: "local" });
 console.log("ready knowledge sources");
+
+// DEM-01: one worker in each Board registration state, and the first worker's renewal history.
+const inDaysFrom = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const states = [
+  { name_en: "Dasari Venkatesh", mobile: "9701234501", occupation: "Plumber", bocw_status: "not_registered", bocw_number: null, bocw_valid_until: null },
+  { name_en: "Manda Lakshmi", mobile: "9701234502", occupation: "Helper", bocw_status: "applied", bocw_number: "AP/GNT/BOCW/APP-7731", bocw_valid_until: null },
+  { name_en: "Kolli Ramesh", mobile: "9701234503", occupation: "Carpenter", bocw_status: "registered", bocw_number: "AP/GNT/BOCW/087412", bocw_valid_until: inDaysFrom(-60) },
+  { name_en: "Pasupuleti Sarada", mobile: "9701234504", occupation: "Mason", bocw_status: "registered", bocw_number: "AP/GNT/BOCW/093220", bocw_valid_until: inDaysFrom(400) },
+];
+for (const s of states) {
+  if (!check(await db.from("persons").select("id").eq("centre_code", "S12").eq("name_en", s.name_en)).data!.length) {
+    check(await db.from("persons").insert({ centre_code: "S12", gender: "male", status: "verified", ...s }));
+    console.log("ready", s.name_en);
+  }
+}
+// Workers registered with the Board before ILAC.
+for (const w of legacyWorkers(inDaysFrom)) {
+  if (!check(await db.from("persons").select("id").eq("centre_code", "S12").eq("name_en", w.name_en)).data!.length) {
+    check(await db.from("persons").insert(w));
+    console.log("ready", w.name_en);
+  }
+}
+const first = check(await db.from("persons").select("id, bocw_valid_until").eq("user_id", worker.id).single()).data!;
+try {
+  if (first.bocw_valid_until && !check(await db.from("bocw_renewals").select("id").eq("person_id", first.id)).data!.length) {
+    const until = new Date(first.bocw_valid_until);
+    const before = new Date(until); before.setFullYear(before.getFullYear() - 1);
+    check(await db.from("bocw_renewals").insert({ person_id: first.id, reference: "RCT/GNT/2026/0412", previous_until: before.toISOString().slice(0, 10), valid_until: first.bocw_valid_until, by_name: "Kancharla Ravi Teja" }));
+    console.log("ready renewal history");
+  }
+} catch (error) {
+  // Needs: grant select, insert on public.bocw_renewals to service_role; (from 0011_bocw_visibility.sql)
+  console.log("skipped renewal history:", (error as { message?: string }).message);
+}
+
+// A development plan follow-up for the counsellor, shown in their work queue.
+const counsellor = ACCOUNTS.find((a) => a.role === "counsellor")!;
+const planned = check(await db.from("persons").select("id").eq("user_id", worker.id).single()).data!;
+if (!check(await db.from("plan_items").select("id").eq("person_id", planned.id).eq("owner", counsellor.en)).data!.length) {
+  check(await db.from("plan_items").insert({ person_id: planned.id, goal: "Skill certificate as a mason", action: "Enrol for assessment", owner: counsellor.en, follow_up: inDays(7) }));
+  console.log("ready development plan follow-up");
+}

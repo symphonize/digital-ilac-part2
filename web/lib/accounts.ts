@@ -6,7 +6,7 @@ export const CENTRES = [
 ];
 
 /** One sign-in account per role. Used by the sign-in page and by the account setup script. */
-const LIST: { role: Role; en: string; te: string; centre: string }[] = [
+const LIST: { role: Role; en: string; te: string; centre: string; mobile?: string }[] = [
   { role: "admin", en: "Kollu Pavan Kumar", te: "కొల్లు పవన్ కుమార్", centre: "S12" },
   { role: "registration", en: "Kancharla Ravi Teja", te: "కంచర్ల రవితేజ", centre: "S12" },
   { role: "supervisor", en: "Madala Venkata Krishna", te: "మాదాల వెంకట కృష్ణ", centre: "S12" },
@@ -19,7 +19,7 @@ const LIST: { role: Role; en: string; te: string; centre: string }[] = [
   { role: "counsellor", en: "Yarlagadda Sowjanya", te: "యార్లగడ్డ సౌజన్య", centre: "S12" },
   { role: "publisher", en: "Mandapati Sudheer", te: "మండపాటి సుధీర్", centre: "S12" },
   { role: "restricted", en: "Chintala Vijaya Lakshmi", te: "చింతల విజయ లక్ష్మి", centre: "S09" },
-  { role: "worker", en: "Nalla Siva Kumar", te: "నల్లా శివ కుమార్", centre: "S12" },
+  { role: "worker", en: "Nalla Siva Kumar", te: "నల్లా శివ కుమార్", centre: "S12", mobile: "9848012345" },
 ];
 
 /** `id` is the username. */

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
+import { bocwState, bocwTone } from "@/lib/bocw";
 import { slugFor } from "@/lib/pages";
 import type { PersonRow } from "./types";
 
@@ -13,6 +14,9 @@ export async function words() {
     t: (key: string, values?: Record<string, string | number>) => s(key as never, values as never),
     date: (value: string | null) => (value ? new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(value)) : "—"),
     time: (value: string | null) => (value ? new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(value)) : "—"),
+    /** A wage as rupees and a period; older entries keep the text they were typed with. */
+    wage: (x: { wage: string; wage_amount: number | null; wage_period: string | null }) =>
+      x.wage_amount ? `${new Intl.NumberFormat(tag, { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(x.wage_amount)} ${v(`wage_per_${x.wage_period}`)}` : x.wage,
     name: (p: { name_en: string; name_te: string | null }) => (locale === "te" && p.name_te) || p.name_en,
   };
 }
@@ -43,13 +47,14 @@ export function Select({ name, label, options, required, blank, defaultValue, id
   );
 }
 
-export async function PeopleTable({ people, screen, empty }: { people: PersonRow[]; screen: string; empty: string }) {
+export async function PeopleTable({ people: all, screen, empty }: { people: PersonRow[]; screen: string; empty: string }) {
   const { f, v, name, date } = await words();
+  const people = all.filter((p) => p.status !== "linked"); // a record linked as the same person is shown once, under the surviving record
   if (!people.length) return <p className="panel">{empty}</p>;
   return (
     <div className="table-wrap">
       <table>
-        <thead><tr><th>{f("ref")}</th><th>{f("name_en")}</th><th>{f("mobile")}</th><th>{f("occupation")}</th><th>{f("status")}</th><th>{f("created_at")}</th></tr></thead>
+        <thead><tr><th>{f("ref")}</th><th>{f("name_en")}</th><th>{f("mobile")}</th><th>{f("occupation")}</th><th>{f("bocw_status")}</th><th>{f("status")}</th><th>{f("created_at")}</th></tr></thead>
         <tbody>
           {people.map((p) => (
             <tr key={p.id}>
@@ -57,6 +62,7 @@ export async function PeopleTable({ people, screen, empty }: { people: PersonRow
               <td><Link href={`/${slugFor(screen)}?id=${p.id}`}>{name(p)}</Link></td>
               <td>{p.mobile ?? "—"}</td>
               <td>{p.occupation ?? "—"}</td>
+              <td><Chip value={bocwTone(bocwState(p))} label={v(`bocw_${bocwState(p)}`)} />{p.bocw_number && <><br /><span className="muted mono">{p.bocw_number}</span></>}</td>
               <td><Chip value={p.status} label={v(p.status)} /></td>
               <td>{date(p.created_at)}</td>
             </tr>

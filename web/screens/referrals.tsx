@@ -5,11 +5,16 @@ import { ActionForm } from "@/components/ActionForm";
 import { RecordPicker } from "@/components/RecordPicker";
 import { read } from "@/lib/api";
 import { slugFor } from "@/lib/pages";
+import { bocwState } from "@/lib/bocw";
 import { canOpen, type Role } from "@/lib/roles";
-import type { PersonRow, Referral, ScreenProps, ServiceRequest } from "./types";
+import { DEPARTMENTS_FOR, SERVICE_KEYS } from "@/lib/schemes";
+import type { PersonRow, Record360, Referral, ScreenProps, ServiceRequest } from "./types";
+import { Finder } from "./finder";
 import { Chip, Field, Select, words } from "./ui";
 
 export const DEPARTMENTS = ["labour", "education", "health", "civil_supplies", "skill"];
+/** A stored service key as words; text typed by someone is shown as it was typed. */
+const serviceName = (scheme: string, t: (k: string) => string) => ((SERVICE_KEYS as readonly string[]).includes(scheme) ? t(`scheme_${scheme}_name`) : scheme);
 const open = (r: Referral) => r.status !== "closed";
 const awaiting = (r: Referral) => r.status === "submitted" || r.status === "acknowledged";
 
@@ -116,11 +121,18 @@ async function Steps({ r, role }: { r: Referral; role: Role }) {
       )}
       {role === "department" && r.status === "submitted" && (
         <Step action="department_action" id={r.id} title={t("acknowledge")} submit={t("acknowledge")} name="action_taken" value="acknowledge">
-          <Field name="ack_reference" id={`ack-${r.id}`} label={t("ackNumber")} required minLength={3} maxLength={80} />
+          <p className="muted wide">{t("ackIssuedHelp")}</p>
+          <Field name="ack_reference" id={`ack-${r.id}`} label={t("ackOwnNumber")} minLength={3} maxLength={80} />
         </Step>
       )}
       {role === "department" && awaiting(r) && (
-        <Step action="department_action" id={r.id} title={t("returnDeficiency")} submit={t("returnDeficiency")} name="action_taken" value="return"><Note id={`df-${r.id}`} label={t("deficiency")} /></Step>
+        <Step action="department_action" id={r.id} title={t("returnDeficiency")} submit={t("returnDeficiency")} name="action_taken" value="return">
+          <div className="field wide">
+            <label htmlFor={`df-${r.id}`}>{t("deficiency")}</label>
+            <input id={`df-${r.id}`} name="note" required minLength={5} maxLength={500} className="input" list="deficiencies" placeholder={t("pickOrType")} autoComplete="off" />
+            <datalist id="deficiencies">{[1, 2, 3, 4].map((n) => <option key={n} value={v(`deficiency_${n}`)} />)}</datalist>
+          </div>
+        </Step>
       )}
       {role === "department" && r.status === "acknowledged" && (
         <Step action="department_action" id={r.id} title={t("recordDecision")} submit={t("recordDecision")} name="action_taken" value="decide">
@@ -151,6 +163,13 @@ async function Timeline({ r }: { r: Referral }) {
 
 const WITH: Record<string, string> = { submitted: "department", acknowledged: "department", returned: "facilitation", decided: "facilitation", closure_requested: "supervisor" };
 
+/** Who has the referral now and what they do next. */
+async function NextStep({ r }: { r: Referral }) {
+  const { v, t } = await words();
+  if (r.status === "closed") return null;
+  return <p className="notice" role="status"><strong>{t("withNow", { who: v(`role_${WITH[r.status]}`) })}</strong> {t(`next_${r.status}`)}</p>;
+}
+
 /** Every referral not yet closed, nearest or longest past its due date first. */
 async function Pendency({ referrals, role }: { referrals: Referral[]; role: Role }) {
   const { f, v, t, date } = await words();
@@ -177,11 +196,22 @@ async function Pendency({ referrals, role }: { referrals: Referral[]; role: Role
   );
 }
 
+/** Welfare schemes usually need a valid registration. The referral is not blocked; the officer is told. */
+async function BocwNote({ person }: { person?: PersonRow }) {
+  const { v, t, date } = await words();
+  if (!person) return null;
+  const state = bocwState(person);
+  if (state === "registered") return null;
+  return <p className="notice" role="status">{t("bocwWelfareNote", { state: v(`bocw_${state}`), until: person.bocw_valid_until ? date(person.bocw_valid_until) : "—" })}</p>;
+}
+
 export async function ReferralDetail({ user, query }: ScreenProps) {
   const [all, { f, v, t, name }] = await Promise.all([read<Referral[]>("list_referrals"), words()]);
   const r = query.id ? await read<Referral | null>("get_referral", { id: query.id }) : null;
   const facilitation = user.role === "facilitation";
-  const [people, requests] = facilitation ? await Promise.all([read<PersonRow[]>("list_persons"), read<ServiceRequest[]>("list_requests")]) : [[], []];
+  const q = (query.q ?? "").trim();
+  const [people, requests] = facilitation ? await Promise.all([read<PersonRow[]>("list_persons", { q, sort: "name" }), read<ServiceRequest[]>("list_requests")]) : [[], []];
+  const chosen = facilitation && query.person ? people.find((p) => p.id === query.person) ?? (await read<PersonRow[]>("list_persons", { q: "" })).find((p) => p.id === query.person) : undefined;
   const request = requests.find((q) => q.id === query.request && q.status === "open");
   return (
     <>
@@ -196,28 +226,44 @@ export async function ReferralDetail({ user, query }: ScreenProps) {
             <div className="card-head"><h2>{r.ref}</h2><span><Clock r={r} /></span></div>
             <Facts r={r} />
           </section>
+          <NextStep r={r} />
+          <BocwNote person={people.find((p) => p.ref === r.person_ref)} />
           <Steps r={r} role={user.role} />
           <h2>{t("timeline")}</h2>
           <Timeline r={r} />
         </>
       )}
-      {facilitation && (!r || query.request) && (
-        <ActionForm action="create_referral" className="panel" key={request?.id ?? "new"}>
+      {facilitation && !r && !request && !chosen && (
+        <>
+          <h2>{t("newReferral")}</h2>
+          <p className="muted">{t("findWorkerFirst")}</p>
+          <Finder screen="S19" q={q} people={people} open={false} param="person" />
+        </>
+      )}
+      {facilitation && (!r || query.request) && (request || chosen) && (
+        <ActionForm action="create_referral" className="panel" key={request?.id ?? chosen?.id ?? "new"}>
           <div className="card-head"><h2>{t("newReferral")}</h2></div>
           {request ? (
             <>
+              <BocwNote person={people.find((p) => p.ref === request.person_ref)} />
               <input type="hidden" name="request_id" value={request.id} />
               <p className="notice">{request.ref} · {name({ name_en: request.name_en, name_te: request.name_te })}: {request.details}</p>
             </>
           ) : null}
           <div className="form-grid">
-            {!request && <Select name="person_id" label={f("worker_ref")} required blank options={people.filter((p) => p.status !== "linked").map((p) => [p.id, `${name(p)} · ${p.ref}`])} />}
-            <Select name="department" label={f("department")} required options={DEPARTMENTS.map((d) => [d, v(`dept_${d}`)])} />
-            <Field name="scheme" label={f("scheme")} required minLength={3} maxLength={150} list="schemes" autoComplete="off" />
+            {!request && chosen && (
+              <div className="field wide">
+                <span className="label">{f("worker_ref")}</span>
+                <input type="hidden" name="person_id" value={chosen.id} />
+                <p className="chosen-worker"><strong>{name(chosen)}</strong> <span className="mono muted">{chosen.ref}</span> · {v(`bocw_${bocwState(chosen)}`)}{chosen.bocw_number && <span className="mono muted"> · {chosen.bocw_number}</span>} <Link href={`/${slugFor("S19")}`}>{t("changeWorker")}</Link></p>
+              </div>
+            )}
+            <Select name="department" label={f("department")} required options={(request?.scheme && DEPARTMENTS_FOR[request.scheme] || DEPARTMENTS).map((d) => [d, v(`dept_${d}`)])} />
+            <Field name="scheme" label={f("scheme")} required minLength={3} maxLength={150} list="schemes" autoComplete="off" defaultValue={request?.scheme ? serviceName(request.scheme, t) : undefined} />
             <Select name="channel" label={t("route")} options={["portal", "manual"].map((c) => [c, v(`channel_${c}`)])} />
             <Field name="need" label={f("need")} required minLength={5} maxLength={500} defaultValue={request?.details} wide />
           </div>
-          <datalist id="schemes">{[1, 2, 3, 4].map((n) => <option key={n} value={v(`scheme_${n}`)} />)}</datalist>
+          <datalist id="schemes">{SERVICE_KEYS.map((k) => <option key={k} value={t(`scheme_${k}_name`)} />)}</datalist>
           <div className="checks"><label><input type="checkbox" name="consent" value="true" /> {t("consentShare")}</label></div>
           <button className="btn btn-main">{t("sendReferral")}</button>
         </ActionForm>
@@ -237,7 +283,7 @@ export async function ReferralRegistry({ user, query }: ScreenProps) {
         <ul className="panel rows">
           {waiting.map((q) => (
             <li key={q.id}>
-              <span><strong>{name(q)}</strong> <span className="mono muted">{q.ref}</span></span><span>{v(`request_${q.kind}`)}: {q.details}</span><span className="muted">{time(q.created_at)}</span>
+              <span><strong>{name(q)}</strong> <span className="mono muted">{q.ref}</span></span><span>{q.member_name ? `${q.member_name} (${v(q.member_relation ?? "other")}) · ` : ""}{v(`request_${q.kind}`)}: {q.details}{q.scheme && <span className="muted"> · {serviceName(q.scheme, t)}</span>}</span><span className="muted">{time(q.created_at)}</span>
               <Link className="btn btn-small" href={`/${slugFor("S19")}?request=${q.id}`}>{t("createReferral")}</Link>
             </li>
           ))}
@@ -283,16 +329,32 @@ export async function ManualRoute({ query }: ScreenProps) {
   );
 }
 
-async function Cards({ referrals, role, empty }: { referrals: Referral[]; role: Role; empty: string }) {
+/** Each referral as its reference and a line about it; opening it shows the full record and the steps. */
+async function Cards({ referrals, role, empty, collapsed = false }: { referrals: Referral[]; role: Role; empty: string; collapsed?: boolean }) {
+  const { v, t } = await words();
   if (!referrals.length) return <p className="panel">{empty}</p>;
   return (
     <ul className="stack">
-      {referrals.map((r) => (
-        <li key={r.id} className="case">
-          <section className="panel"><div className="card-head"><h2>{r.ref}</h2><span><Clock r={r} /></span></div><Facts r={r} /></section>
-          <Steps r={r} role={role} />
-        </li>
-      ))}
+      {referrals.map((r) => {
+        const body = (
+          <>
+            <section className="panel"><div className="card-head"><h2>{r.ref}</h2><span><Clock r={r} /></span></div><Facts r={r} /></section>
+            <NextStep r={r} />
+            <Steps r={r} role={role} />
+          </>
+        );
+        return collapsed ? (
+          <li key={r.id} className="case panel">
+            <details className="case-details">
+              <summary>
+                <strong className="mono">{r.ref}</strong> <span>{r.person_name}</span> <span className="mono muted">{r.person_ref}</span> <span className="muted">· {r.scheme}</span>
+                <span className="summary-meta"><span className="muted">{v(`dept_${r.department}`)}</span><Chip value={r.overdue ? "rejected" : r.status} label={r.overdue ? t("overdue") : v(`ref_${r.status}`)} /></span>
+              </summary>
+              {body}
+            </details>
+          </li>
+        ) : <li key={r.id} className="case">{body}</li>;
+      })}
     </ul>
   );
 }
@@ -306,10 +368,10 @@ export async function ClosureAndEscalation({ user }: ScreenProps) {
   return (
     <>
       <h2>{t(supervisor ? "awaitingVerification" : "readyForClosure")}</h2>
-      <Cards referrals={closure} role={user.role} empty={t("nothingToApprove")} />
+      <Cards referrals={closure} role={user.role} empty={t("nothingToApprove")} collapsed />
       <h2>{t("overdueNotEscalated")}</h2>
-      <Cards referrals={late} role={user.role} empty={t("noOverdue")} />
-      {supervisor && closed.length > 0 && (<><h2>{t("closedReferrals")}</h2><Cards referrals={closed} role={user.role} empty="" /></>)}
+      <Cards referrals={late} role={user.role} empty={t("noOverdue")} collapsed />
+      {supervisor && closed.length > 0 && (<><h2>{t("closedReferrals")}</h2><Cards referrals={closed} role={user.role} empty="" collapsed /></>)}
     </>
   );
 }
@@ -318,8 +380,9 @@ export async function DepartmentInbox({ user }: ScreenProps) {
   const [all, { t }] = await Promise.all([read<Referral[]>("list_referrals"), words()]);
   return (
     <>
+      <p className="muted">{t("inboxHelp")}</p>
       <h2>{t("needsYourAction")}</h2>
-      <Cards referrals={all.filter(awaiting)} role={user.role} empty={t("nothingToApprove")} />
+      <Cards referrals={all.filter(awaiting)} role={user.role} empty={t("nothingToApprove")} collapsed />
       <h2>{t("otherReferrals")}</h2>
       <ReferralTable referrals={all.filter((r) => !awaiting(r))} role={user.role} empty={t("noRecords")} />
     </>
@@ -327,7 +390,7 @@ export async function DepartmentInbox({ user }: ScreenProps) {
 }
 
 export async function Escalations() {
-  const [all, { t }] = await Promise.all([read<Referral[]>("list_referrals"), words()]);
+  const [all, { t, v }] = await Promise.all([read<Referral[]>("list_referrals"), words()]);
   const escalated = all.filter((r) => r.escalated_at && open(r));
   // One read per escalated referral for its history; escalations are few.
   const detail = await Promise.all(escalated.map((r) => read<Referral>("get_referral", { id: r.id })));
@@ -337,13 +400,19 @@ export async function Escalations() {
       {detail.length === 0 && <p className="panel">{t("noEscalations")}</p>}
       <ul className="stack">
         {detail.map((r) => (
-          <li key={r.id} className="case">
+          <li key={r.id} className="case panel">
+            <details className="case-details">
+            <summary>
+              <strong className="mono">{r.ref}</strong> <span>{r.person_name}</span> <span className="mono muted">{r.person_ref}</span> <span className="muted">· {r.scheme}</span>
+              <span className="summary-meta"><span className="muted">{v(`dept_${r.department}`)}</span><Chip value={r.overdue ? "rejected" : r.status} label={r.overdue ? t("overdue") : v(`ref_${r.status}`)} /></span>
+            </summary>
             <section className="panel"><div className="card-head"><h2>{r.ref}</h2><span><Clock r={r} /></span></div><Facts r={r} /></section>
             <Step action="assign_follow_up" id={r.id} title={t("assignFollowUp")} submit={t("assignFollowUp")}>
               <Field name="owner" label={t("followUpOwner")} required minLength={2} maxLength={120} id={`owner-${r.id}`} />
               <Note id={`fu-${r.id}`} label={t("instruction")} />
             </Step>
             <details><summary className="link-button">{t("timeline")}</summary><Timeline r={r} /></details>
+            </details>
           </li>
         ))}
       </ul>
@@ -353,22 +422,26 @@ export async function Escalations() {
   );
 }
 
-export async function MyServices() {
-  const [requests, referrals, { f, v, t, time }] = await Promise.all([read<ServiceRequest[]>("list_requests"), read<Referral[]>("list_referrals"), words()]);
+export async function MyServices({ query }: ScreenProps) {
+  const [requests, referrals, record, { f, v, t, time }] = await Promise.all([read<ServiceRequest[]>("list_requests"), read<Referral[]>("list_referrals"), read<Record360 | null>("get_person"), words()]);
+  const members = record?.members ?? [];
+  const chosen = SERVICE_KEYS.find((k) => k === query.scheme);
   return (
     <>
-      <ActionForm action="submit_service_request" className="panel" reset>
-        <div className="card-head"><h2>{t("askForHelp")}</h2></div>
+      <ActionForm action="submit_service_request" className="panel" reset key={`${query.scheme}-${query.member}`}>
+        <div className="card-head"><h2>{t("askForHelp")}</h2><Link href={`/${slugFor("S43")}`}>{t("seeSchemes")}</Link></div>
         <div className="form-grid">
+          <Select name="member_id" label={t("requestFor")} defaultValue={query.member ?? ""} options={[["", `${t("myself")}${record ? ` · ${record.person.name_en}` : ""}`], ...members.map((m) => [m.id, `${m.name} · ${v(m.relation)}`] as [string, string])]} />
+          <Select name="scheme" label={t("serviceWanted")} defaultValue={chosen ?? ""} options={[["", t("otherService")], ...SERVICE_KEYS.map((k) => [k, t(`scheme_${k}_name`)] as [string, string])]} />
           <Select name="kind" label={t("type")} required options={["service", "grievance"].map((k) => [k, v(`request_${k}`)])} />
-          <Field name="details" label={t("describe")} required minLength={5} maxLength={500} wide />
+          <Field name="details" label={t("describe")} required minLength={5} maxLength={500} defaultValue={chosen ? t(`scheme_${chosen}_name`) : undefined} wide />
         </div>
         <button className="btn btn-main">{t("submitRequest")}</button>
       </ActionForm>
       <h2>{t("myRequests")}</h2>
       {requests.length === 0 ? <p className="panel">{t("noRequests")}</p> : (
         <ul className="panel rows">
-          {requests.map((q) => <li key={q.id}><span className="mono">{q.ref}</span><span>{v(`request_${q.kind}`)}: {q.details}</span><Chip value={q.status === "closed" ? "verified" : q.status === "open" ? "pending" : "received"} label={v(`reqstatus_${q.status}`)} />{q.response && <span className="mono">{q.response}</span>}<span className="muted">{time(q.created_at)}</span></li>)}
+          {requests.map((q) => <li key={q.id}><span className="mono">{q.ref}</span><span>{q.member_name ? `${q.member_name} (${v(q.member_relation ?? "other")}) · ` : ""}{v(`request_${q.kind}`)}: {q.details}{q.scheme && <span className="muted"> · {serviceName(q.scheme, t)}</span>}</span><Chip value={q.status === "closed" ? "verified" : q.status === "open" ? "pending" : "received"} label={v(`reqstatus_${q.status}`)} />{q.response && <span className="mono">{q.response}</span>}<span className="muted">{time(q.created_at)}</span></li>)}
         </ul>
       )}
       <h2>{t("myReferrals")}</h2>

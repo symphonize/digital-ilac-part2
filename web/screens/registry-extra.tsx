@@ -1,5 +1,6 @@
 // DEM-01: BOCW registration with validity and renewal, and the household baseline (S12, S13, S39).
 import { ActionForm } from "@/components/ActionForm";
+import { bocwState, bocwTone, renewalDue } from "@/lib/bocw";
 import type { HouseholdExtra, Record360 } from "./types";
 import { Chip, Field, Select, words } from "./ui";
 
@@ -10,11 +11,7 @@ export const BASELINE = {
   income_band: ["below_10000", "10000_20000", "above_20000"],
 } as const;
 const inDays = (n: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + n * 86_400_000));
-
-/** Registration status as of today: a registration past its validity shows as expired. */
-export const bocwState = (p: Record360["person"]) =>
-  p.bocw_status === "registered" && p.bocw_valid_until && p.bocw_valid_until < inDays(0) ? "expired" : p.bocw_status;
-export const renewalDue = (p: Record360["person"]) => p.bocw_status === "registered" && !!p.bocw_valid_until && p.bocw_valid_until <= inDays(60);
+const NOTE: Record<string, string> = { registered: "bocwRegisteredNote", expired: "bocwExpiredNote", lapsed: "bocwExpiredNote", applied: "bocwAppliedNote", not_registered: "bocwNoneNote" };
 
 export async function Bocw({ record, extra, edit }: { record: Record360; extra: HouseholdExtra; edit?: boolean }) {
   const { f, v, t, date, time } = await words();
@@ -25,8 +22,9 @@ export async function Bocw({ record, extra, edit }: { record: Record360; extra: 
       <section className="panel">
         <div className="card-head">
           <h2>{t("bocwRegistration")}</h2>
-          <span><Chip value={state === "registered" ? "verified" : state === "expired" || state === "lapsed" ? "rejected" : "pending"} label={v(`bocw_${state}`)} />{renewalDue(p) && <Chip value="review" label={t("renewalDue")} />}</span>
+          <span><Chip value={bocwTone(state)} label={v(`bocw_${state}`)} />{renewalDue(p) && <Chip value="review" label={t("renewalDue")} />}</span>
         </div>
+        <p className="muted">{t(NOTE[state])}</p>
         <dl className="kv">
           <div><dt>{f("bocw_number")}</dt><dd className="mono">{p.bocw_number ?? "—"}</dd></div>
           <div><dt>{f("bocw_valid_until")}</dt><dd>{p.bocw_valid_until ? date(p.bocw_valid_until) : "—"}</dd></div>

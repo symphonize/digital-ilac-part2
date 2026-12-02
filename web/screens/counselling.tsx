@@ -288,7 +288,7 @@ export async function CounsellorHome() {
   const upcoming = open.flatMap((c) => c.appointments).filter((a) => a.status === "scheduled").length;
   return (
     <>
-      <Figures items={[[t("openCases"), open.length], [t("plansPending"), open.filter((c) => !c.planned_at).length, true], [t("milestonesDue"), due, true], [t("upcomingAppointments"), upcoming], [t("closedCases"), cases.length - open.length]]} />
+      <Figures items={[[t("openCases"), open.length], [t("plansPending"), open.filter((c) => !c.planned_at).length, true], [t("milestonesDue"), due, true], [t("upcomingAppointments"), upcoming], [t("closedCases"), cases.length - open.length]]} hrefs={[`/${slugFor("S28")}`, `/${slugFor("S28")}`, `/${slugFor("S28")}`, `/${slugFor("S28")}`, `/${slugFor("S28")}`]} />
       <h2>{t("assignedCases")}</h2>
       <CaseTable cases={open} />
     </>

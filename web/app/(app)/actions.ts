@@ -10,7 +10,7 @@ const WRITES = new Set([
   "request_correction", "decide_correction", "add_worksite", "resolve_field_conflict", "propose_field_config",
   "submit_service_request", "create_referral", "department_action", "resubmit_referral", "record_manual_route",
   "escalate_referral", "assign_follow_up", "request_closure", "verify_closure", "reopen_referral", "propose_referral_config",
-  "set_bocw", "renew_bocw", "save_baseline", "propose_milestone_config", "propose_report_config", "open_case", "save_case_plan", "add_case_note",
+  "attach_document", "read_notifications", "record_payment", "set_bocw", "renew_bocw", "save_baseline", "propose_milestone_config", "propose_report_config", "open_case", "save_case_plan", "add_case_note",
   "add_case_referral", "update_case_referral", "add_milestone", "record_milestone", "close_case", "add_appointment", "set_appointment",
   "save_source", "publish_source", "withdraw_source", "set_ai", "set_account",
   "add_employer", "add_vacancy", "set_vacancy", "add_event", "register_for_event", "record_offer", "offer_step", "respond_offer",

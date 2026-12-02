@@ -5,6 +5,10 @@ import { ActionForm } from "@/components/ActionForm";
 import { read } from "@/lib/api";
 import { slugFor } from "@/lib/pages";
 import { canOpen } from "@/lib/roles";
+import { SearchBox } from "@/components/SearchBox";
+import { IntakeRest } from "@/components/IntakeRest";
+import { REGISTRATION_FEE } from "@/lib/fees";
+import { captureText } from "./capture";
 import { Documents } from "./documents";
 import { BOCW } from "./registry-extra";
 import { ReferralTable } from "./referrals";
@@ -19,11 +23,7 @@ export async function Registry({ user, query }: ScreenProps) {
     <>
       <div className="toolbar">
         {/* Search before registering, so one person keeps one record. */}
-        <form method="get" className="search">
-          <label htmlFor="q" className="sr-only">{t("search")}</label>
-          <input id="q" name="q" defaultValue={q} placeholder={t("searchHint")} className="input" />
-          <button className="btn">{t("search")}</button>
-        </form>
+        <SearchBox path={`/${slugFor("S10")}`} initial={q} label={t("search")} placeholder={t("searchHint")} button={t("search")} />
         {user.role === "registration" && <Link className="btn btn-main" href={`/${slugFor("S11")}`}>{t("newRegistration")}</Link>}
       </div>
       <PeopleTable people={people} screen="S13" empty={t("noRecords")} />
@@ -54,17 +54,14 @@ export async function Intake() {
       <div className="form-grid">
         <Field name="occupation" label={f("occupation")} required={need("occupation")} maxLength={80} />
         <Field name="experience_years" label={f("experience_years")} type="number" min={0} max={70} />
-        <Select name="bocw_status" label={f("bocw_status")} options={opts(...BOCW.map((k) => `bocw_${k}`)).map(([key, text]) => [key.slice(5), text])} />
-        <Field name="bocw_number" label={f("bocw_number")} maxLength={40} />
-        <Field name="bocw_valid_until" label={f("bocw_valid_until")} type="date" />
       </div>
-      <h2>{t("documentsReceived")}</h2>
-      <p className="muted">{t("documentsHint")}</p>
-      <div className="checks">
-        {["photo", "identity", "address", "bocw_card"].map((k) => (
-          <label key={k}><input type="checkbox" name={`doc_${k}`} value="true" /> {v(`doc_${k}`)}</label>
-        ))}
-      </div>
+      <IntakeRest text={await captureText()} labels={{
+        work: { bocwStatus: f("bocw_status"), bocwNumber: f("bocw_number"), bocwUntil: f("bocw_valid_until"), cardRequired: t("bocwCardRequired"),
+          statuses: opts(...BOCW.map((k) => `bocw_${k}`)).map(([key, text]) => [key.slice(5), text] as [string, string]) },
+        documents: { title: t("documentsReceived"), hint: t("documentsHint"), received: t("receivedOnPaper"), kinds: ["photo", "identity", "address", "bocw_card"].map((kind) => ({ kind, label: v(`doc_${kind}`) })) },
+        fee: { title: t("feeTitle"), hint: t("feeHint"), mode: t("feeMode"), none: t("feeNone"), cash: t("feeCash"), upi: t("feeUpi"), amount: t("feeAmount"), reference: t("feeReference"),
+          referenceCash: t("feeReferenceCash"), referenceUpi: t("feeReferenceUpi"), defaultAmount: REGISTRATION_FEE, info: [t("feeInfo1"), t("feeInfo2"), t("feeInfo3")] },
+      }} />
       <h2>{t("consent")}</h2>
       <div className="checks column">
         <label><input type="checkbox" name="consent_registration" value="true" required /> {t("consentRegistration")} *</label>
@@ -96,7 +93,7 @@ async function Compare({ a, b }: { a: Person; b: Person }) {
   );
 }
 
-export async function Duplicates({ user }: ScreenProps) {
+export async function Duplicates({ user, query }: ScreenProps) {
   const [cases, { v, t, time }] = await Promise.all([read<DuplicateCase[]>("list_duplicates"), words()]);
   const decides = user.role === "supervisor";
   if (!cases.length) return <p className="panel">{t("noDuplicates")}</p>;
@@ -104,10 +101,13 @@ export async function Duplicates({ user }: ScreenProps) {
     <ul className="stack">
       {cases.map((c) => (
         <li key={c.id} className="panel">
+          <details className="case-details" open={query.case === String(c.id) || undefined}>
+            <summary>
+              <strong>{c.new.name_en}</strong> <span className="mono muted">{c.new.ref}</span> <span className="muted">↔</span> <strong>{c.existing.name_en}</strong> <span className="mono muted">{c.existing.ref}</span>
+              <span className="summary-meta"><span>{t("matchScore", { score: c.score })}</span><Chip value={c.status} label={v(`case_${c.status}`)} /></span>
+            </summary>
           <div className="case-head">
-            <strong>{t("matchScore", { score: c.score })}</strong>
             <span>{t("matchedOn")}: {c.reasons.map((r) => v(`match_${r}`)).join(", ")}</span>
-            <Chip value={c.status} label={v(`case_${c.status}`)} />
           </div>
           <Compare a={c.new} b={c.existing} />
           {canOpen(user.role, "S13") && (
@@ -135,6 +135,7 @@ export async function Duplicates({ user }: ScreenProps) {
             </ActionForm>
           )}
           {!decides && c.status === "open" && <p className="muted">{t("awaitingSupervisor")}</p>}
+          </details>
         </li>
       ))}
     </ul>

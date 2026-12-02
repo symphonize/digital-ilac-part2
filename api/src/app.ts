@@ -29,7 +29,7 @@ export const FUNCTIONS = new Set([
   "assistant_status", "assistant_search", "assistant_check", "assistant_action", "assistant_flag", "open_citation",
   "save_source", "publish_source", "withdraw_source", "list_sources", "set_ai", "admin_accounts", "set_account", "list_security_events",
   "recovery_status", "probe_targets", "record_denial",
-  "list_candidates", "list_employers", "list_vacancies", "list_events", "list_offers", "list_batches", "list_trips",
+  "list_follow_ups", "list_notifications", "read_notifications", "attach_document", "list_document_files", "get_document_file", "record_payment", "list_payments", "list_candidates", "list_employers", "list_vacancies", "list_events", "list_offers", "list_batches", "list_trips",
 ]);
 
 /** Database error codes as HTTP answers. Anything else is a server error and stays in the log. */
@@ -49,7 +49,7 @@ function failure(error: { code?: string; message: string }): [number, { error: s
 export function createApp(clientFor: ClientFor = supabaseFor) {
   const app = express();
   app.disable("x-powered-by");
-  app.use(express.json({ limit: "100kb" }));
+  app.use(express.json({ limit: "4mb" }));
 
   app.get("/health", (_req, res) => { res.json({ ok: true }); });
 
