@@ -46,6 +46,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
         </section>
         <main id="main" className="signin-main">
           <div>
+            <p><a href="/" className="signin-home">← {t("home")}</a></p>
             <h1>{t("title")}</h1>
             {!ready && <p className="notice" role="status">{t("unavailable")}</p>}
             {ready && query.error && <p className="notice notice-error" role="alert">{t("failed")}</p>}

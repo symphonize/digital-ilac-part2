@@ -22,7 +22,7 @@ export async function words() {
 }
 
 const TONE: Record<string, string> = { verified: "ok", active: "ok", done: "ok", received: "info", separate: "info", review: "warn", open: "warn", draft: "warn", returned: "warn", pending: "warn", rejected: "bad", linked: "bad", submitted: "info", acknowledged: "info", decided: "info", closure_requested: "warn", closed: "ok",
-  referred: "info", offered: "warn", accepted: "info", joined: "ok", declined: "bad", not_joined: "bad", enrolled: "info", attended: "info", completed: "ok", absent: "bad", awaiting_approval: "warn", authorised: "ok", sent_back: "warn", departed: "info" };
+  referred: "info", offered: "warn", accepted: "info", joined: "ok", declined: "bad", not_joined: "bad", enrolled: "info", attended: "info", completed: "ok", absent: "bad", awaiting_approval: "warn", authorised: "ok", sent_back: "warn", departed: "info", approved: "ok", deleted: "bad" };
 
 export const Chip = ({ value, label }: { value: string; label: string }) => <span className={`chip chip-${TONE[value] ?? "plain"}`}>{label}</span>;
 
@@ -62,7 +62,7 @@ export async function PeopleTable({ people: all, screen, empty }: { people: Pers
               <td><Link href={`/${slugFor(screen)}?id=${p.id}`}>{name(p)}</Link></td>
               <td>{p.mobile ?? "—"}</td>
               <td>{p.occupation ?? "—"}</td>
-              <td><Chip value={bocwTone(bocwState(p))} label={v(`bocw_${bocwState(p)}`)} />{p.bocw_number && <><br /><span className="muted mono">{p.bocw_number}</span></>}</td>
+              <td><Chip value={bocwTone(bocwState(p))} label={v(`bocw_${bocwState(p)}`)} />{(p.bocw_number ?? p.bocw_app?.worker_no) && <><br /><span className="muted mono">{p.bocw_number ?? p.bocw_app?.worker_no}</span></>}</td>
               <td><Chip value={p.status} label={v(p.status)} /></td>
               <td>{date(p.created_at)}</td>
             </tr>

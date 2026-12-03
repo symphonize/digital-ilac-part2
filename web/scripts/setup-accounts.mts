@@ -1,4 +1,4 @@
-// Creates (or updates) the centres and the 13 sign-in accounts. Safe to run again.
+// Creates (or updates) the centres and the 14 sign-in accounts. Safe to run again.
 import { createClient } from "@supabase/supabase-js";
 import { ACCOUNTS, CENTRES, emailFor } from "../lib/accounts.ts";
 import { legacyWorkers } from "./legacy.mjs";

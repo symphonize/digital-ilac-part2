@@ -1,12 +1,13 @@
 // Development plan follow-ups for the person named as responsible, shown in their work queue.
 import Link from "next/link";
+import { ActionForm } from "@/components/ActionForm";
 import { read } from "@/lib/api";
 import { slugFor } from "@/lib/pages";
 import { canOpen, type Role } from "@/lib/roles";
 import type { FollowUp } from "./types";
 import { Chip, words } from "./ui";
 
-export const FOLLOW_UP_ROLES = ["registration", "supervisor", "counsellor", "facilitation", "training"];
+export { FOLLOW_UP_ROLES } from "@/lib/roles";
 
 export async function FollowUps({ role, limit }: { role: Role; limit?: number }) {
   const [rows, { f, t, name, date }] = await Promise.all([read<FollowUp[]>("list_follow_ups"), words()]);
@@ -25,7 +26,10 @@ export async function FollowUps({ role, limit }: { role: Role; limit?: number })
                   <td>{date(i.follow_up)}</td>
                   <td>{link ? <Link href={`/${slugFor("S13")}?id=${i.person_id}`}>{name(i)}</Link> : name(i)}<br /><span className="muted mono">{i.ref}</span></td>
                   <td>{i.goal}</td><td>{i.action}</td>
-                  <td><Chip value={i.overdue ? "rejected" : "pending"} label={t(i.overdue ? "followUpOverdue" : "followUpOpen")} /></td>
+                  <td>
+                    <Chip value={i.overdue ? "rejected" : "pending"} label={t(i.overdue ? "followUpOverdue" : "followUpOpen")} />
+                    <ActionForm action="complete_plan_item" className="inline"><input type="hidden" name="item_id" value={i.id} /><button className="btn btn-small">{t("markCompleted")}</button></ActionForm>
+                  </td>
                 </tr>
               ))}
             </tbody>

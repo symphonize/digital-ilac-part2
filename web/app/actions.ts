@@ -51,7 +51,7 @@ export async function switchRole(form: FormData) {
 
 export async function signOut() {
   if (configured()) await (await supabase()).auth.signOut({ scope: "local" });
-  redirect("/signin");
+  redirect("/");
 }
 
 const PREFERENCES: Record<string, string[]> = { lang: ["en", "te"], text: ["sm", "md", "lg"], contrast: ["normal", "high"] };

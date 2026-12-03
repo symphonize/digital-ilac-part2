@@ -1,3 +1,4 @@
+import { CheckCircle2 } from "lucide-react";
 import { ActionForm } from "@/components/ActionForm";
 import { DocumentCapture } from "@/components/DocumentCapture";
 import { read } from "@/lib/api";
@@ -26,7 +27,7 @@ export async function Documents({ record, receive = false, verify = false }: { r
           <li key={d.kind}>
             <span>{v(`doc_${d.kind}`)}</span>
             <Chip value={d.status} label={v(d.status)} />
-            {file && <a className="btn btn-small" href={`/documents/${record.person.id}/${d.kind}`} target="_blank" rel="noreferrer">{t("viewFile")} · {file.source === "scan" ? t("capFromScan") : t("capFromUpload")}</a>}
+            {file && <><span className="upload-state done"><CheckCircle2 aria-hidden="true" />{t("capUploaded")}</span><a className="link-button" href={`/documents/${record.person.id}/${d.kind}`} target="_blank" rel="noreferrer">{t("view")}</a></>}
             {receive && d.status === "pending" && button(d.kind, "received", t("markReceived"))}
             {verify && d.status === "received" && button(d.kind, "verified", t("markVerified"))}
             {receive && text && d.status !== "verified" && (!file || d.status === "pending") && (

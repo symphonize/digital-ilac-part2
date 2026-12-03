@@ -1,6 +1,12 @@
 // DEM-01: BOCW registration with validity and renewal, and the household baseline (S12, S13, S39).
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/ActionForm";
+import { EditToggle } from "@/components/EditToggle";
 import { bocwState, bocwTone, renewalDue } from "@/lib/bocw";
+import { slugFor } from "@/lib/pages";
+import type { Role } from "@/lib/roles";
+import { BocwActions } from "./bocw";
 import type { HouseholdExtra, Record360 } from "./types";
 import { Chip, Field, Select, words } from "./ui";
 
@@ -10,13 +16,14 @@ export const BASELINE = {
   ration_card: ["rice_card", "other_card", "none"],
   income_band: ["below_10000", "10000_20000", "above_20000"],
 } as const;
-const inDays = (n: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + n * 86_400_000));
 const NOTE: Record<string, string> = { registered: "bocwRegisteredNote", expired: "bocwExpiredNote", lapsed: "bocwExpiredNote", applied: "bocwAppliedNote", not_registered: "bocwNoneNote" };
 
-export async function Bocw({ record, extra, edit }: { record: Record360; extra: HouseholdExtra; edit?: boolean }) {
+export async function Bocw({ record, extra, edit }: { record: Record360; extra: HouseholdExtra; edit?: Role }) {
   const { f, v, t, date, time } = await words();
   const p = record.person;
   const state = bocwState(p);
+  const app = record.bocw_app;
+  const l = await getTranslations("la01");
   return (
     <>
       <section className="panel">
@@ -26,36 +33,13 @@ export async function Bocw({ record, extra, edit }: { record: Record360; extra: 
         </div>
         <p className="muted">{t(NOTE[state])}</p>
         <dl className="kv">
+          {app && <div><dt>{l("bocwApplication")}</dt><dd><span className="mono">{app.worker_no}</span> · {v(`app_${app.status}`)}{edit && <> · <Link href={`/${slugFor("S45")}?id=${app.id}`}>{l("open")}</Link></>}</dd></div>}
           <div><dt>{f("bocw_number")}</dt><dd className="mono">{p.bocw_number ?? "—"}</dd></div>
           <div><dt>{f("bocw_valid_until")}</dt><dd>{p.bocw_valid_until ? date(p.bocw_valid_until) : "—"}</dd></div>
         </dl>
         {extra.renewals.length > 0 && <ul className="rows">{extra.renewals.map((r) => <li key={r.id}><span>{t("renewedTo", { date: date(r.valid_until) })}</span><span className="mono">{r.reference}</span><span className="muted">{r.by_name} · {time(r.at)}</span></li>)}</ul>}
       </section>
-      {edit && (
-        <div className="split">
-          <ActionForm action="set_bocw" className="panel" key={`bocw-${p.id}-${p.bocw_status}-${p.bocw_valid_until}`}>
-            <h2>{t("recordBocw")}</h2>
-            <input type="hidden" name="person_id" value={p.id} />
-            <div className="form-grid">
-              <Select name="bocw_status" label={f("bocw_status")} required defaultValue={p.bocw_status} options={BOCW.map((k) => [k, v(`bocw_${k}`)])} />
-              <Field name="bocw_number" label={f("bocw_number")} maxLength={40} defaultValue={p.bocw_number ?? ""} />
-              <Field name="bocw_valid_until" label={f("bocw_valid_until")} type="date" defaultValue={p.bocw_valid_until ?? ""} />
-            </div>
-            <button className="btn">{t("saveBocw")}</button>
-          </ActionForm>
-          {p.bocw_number && (p.bocw_status === "registered" || p.bocw_status === "lapsed") && (
-            <ActionForm action="renew_bocw" className="panel" key={`renew-${p.id}-${p.bocw_valid_until}`} reset>
-              <h2>{t("renewBocw")}</h2>
-              <input type="hidden" name="person_id" value={p.id} />
-              <div className="form-grid">
-                <Field name="reference" label={t("renewalReference")} required minLength={3} maxLength={80} />
-                <Field name="valid_until" label={t("newValidity")} type="date" required min={inDays(1)} />
-              </div>
-              <button className="btn btn-main">{t("renewBocw")}</button>
-            </ActionForm>
-          )}
-        </div>
-      )}
+      {edit && <BocwActions personId={p.id} number={p.bocw_number} expired={state === "expired" || state === "lapsed"} role={edit} open={app?.status === "pending" || app?.status === "returned"} />}
     </>
   );
 }
@@ -81,7 +65,8 @@ export async function Baseline({ record, extra, edit }: { record: Record360; ext
         ) : <p className="muted">{t("noBaseline")}</p>}
       </section>
       {edit && (
-        <ActionForm action="save_baseline" className="panel" key={`base-${record.person.id}-${b?.at ?? ""}`}>
+        <EditToggle key={`base-${record.person.id}-${b?.at ?? ""}`} saved={!!b} edit={t("editDetails")} cancel={t("cancelEdit")}>
+        <ActionForm action="save_baseline" className="panel">
           <h2>{t("recordBaseline")}</h2>
           <input type="hidden" name="person_id" value={record.person.id} />
           <div className="form-grid">
@@ -93,6 +78,7 @@ export async function Baseline({ record, extra, edit }: { record: Record360; ext
           <div className="checks"><label><input type="checkbox" name="bank_account" value="true" defaultChecked={b?.bank_account} /> {f("bank_account")}</label></div>
           <button className="btn btn-main">{t("saveBaseline")}</button>
         </ActionForm>
+        </EditToggle>
       )}
     </>
   );

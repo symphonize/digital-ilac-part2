@@ -9,6 +9,7 @@ export const CENTRES = [
 const LIST: { role: Role; en: string; te: string; centre: string; mobile?: string }[] = [
   { role: "admin", en: "Kollu Pavan Kumar", te: "కొల్లు పవన్ కుమార్", centre: "S12" },
   { role: "registration", en: "Kancharla Ravi Teja", te: "కంచర్ల రవితేజ", centre: "S12" },
+  { role: "alo", en: "Vemuri Anil Kumar", te: "వేమూరి అనిల్ కుమార్", centre: "S12" },
   { role: "supervisor", en: "Madala Venkata Krishna", te: "మాదాల వెంకట కృష్ణ", centre: "S12" },
   { role: "facilitation", en: "Bathula Naveen Kumar", te: "బత్తుల నవీన్ కుమార్", centre: "S12" },
   { role: "department", en: "Peddinti Rajani", te: "పెద్దింటి రజని", centre: "S12" },

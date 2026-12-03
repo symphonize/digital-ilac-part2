@@ -2,16 +2,23 @@ import type { User } from "@/lib/session";
 
 export type ScreenProps = { user: User; query: Record<string, string | undefined> };
 
-export type PersonRow = { id: string; ref: string; name_en: string; name_te: string | null; mobile: string | null; occupation: string | null; status: string; created_at: string; bocw_number: string | null; bocw_status: string; bocw_valid_until: string | null };
+export type PersonRow = { bocw_app?: BocwRef | null; id: string; ref: string; name_en: string; name_te: string | null; mobile: string | null; occupation: string | null; status: string; created_at: string; bocw_number: string | null; bocw_status: string; bocw_valid_until: string | null };
+
+export type La01Signature = { name: string | null; role: string | null; at: string };
+export type La01 = Partial<Record<"preferred_language" | "service_needs" | "assistance" | "notice_ref" | "notice_date" | "lawful_basis" | "missing" | "next_action" | "review_date" | "acknowledged_by" | "relationship", string>>
+  & { prepared?: La01Signature; verified?: La01Signature };
+export type BocwRef = { id: string; worker_no: string; reg_no: string | null; status: string; kind: string };
 
 export type Person = PersonRow & {
+  la01: La01;
   bocw_status: string; bocw_valid_until: string | null; centre_code: string; gender: string | null; dob: string | null; address: string | null; experience_years: number | null;
-  source: string; bocw_number: string | null; linked_to: string | null;
+  source: string; bocw_number: string | null; linked_to: string | null; extra?: Record<string, string>;
 };
 
 export type Record360 = {
+  bocw_app: BocwRef | null;
   person: Person;
-  members: { id: string; ref: string; name: string; relation: string; dob: string | null; gender: string | null; education: string | null; occupation: string | null; needs: string | null }[];
+  members: { id: string; ref: string; name: string; relation: string; dob: string | null; gender: string | null; education: string | null; occupation: string | null; needs: string | null; service_requested: string | null; next_action: string | null }[];
   documents: { kind: string; status: string }[];
   consents: { purpose: string; given: boolean; at: string }[];
   plan: { id: string; goal: string; action: string; owner: string; follow_up: string; status: string }[];
@@ -24,15 +31,15 @@ export type Record360 = {
 export type DuplicateCase = { id: number; score: number; reasons: string[]; status: string; decision_reason: string | null; decided_by: string | null; decided_at: string | null; new: Person; existing: Person };
 
 export type ConfigVersion = {
-  id: number; key: "intake" | "field" | "referral" | "trip" | "milestone" | "report"; version: number; status: string;
-  value: { duplicate_threshold?: number; sla_days?: number; approval_required?: boolean; escort_required?: boolean; steps?: string[]; every_days?: number; metrics?: string[]; filters?: string[]; required: string[] };
+  id: number; key: "intake" | "field" | "referral" | "trip" | "milestone" | "report" | "readiness"; version: number; status: string;
+  value: { duplicate_threshold?: number; sla_days?: number; approval_required?: boolean; escort_required?: boolean; steps?: string[]; every_days?: number; metrics?: string[]; filters?: string[]; required: string[]; extra?: { key: string; label_en: string; label_te: string; required: boolean }[]; enabled?: boolean };
   created_by_name: string | null; created_at: string; decided_by_name: string | null; decided_at: string | null; reason: string | null;
 };
 
 export type Worksite = { id: string; ref: string; name: string; employer: string; address: string; records: number };
 
 type Entry = { ref: string; entry_mode: string; activity: string | null; worker_ref: string | null; workers_present: number | null; notes: string | null; captured_at: string; captured_by_name: string | null; status: string };
-export type FieldRecord = Entry & { id: string; kind: string; worksite: string; received_at: string; resolution_reason: string | null; resolved_by_name: string | null; other: Entry | null };
+export type FieldRecord = Entry & { id: string; kind: string; worksite: string; employer: string; lat?: string | null; lng?: string | null; has_image?: boolean; received_at: string; resolution_reason: string | null; resolved_by_name: string | null; other: Entry | null };
 
 export type Correction = { id: number; field: string; new_value: string; current: string | null; reason: string; name_en: string; name_te: string | null; ref: string };
 

@@ -2,6 +2,7 @@
 import { CreditCard, Printer } from "lucide-react";
 import { ActionForm } from "@/components/ActionForm";
 import { read } from "@/lib/api";
+import { MyBocw } from "./bocw";
 import { Qr } from "./card";
 import { Members } from "./person";
 import { Baseline, Bocw } from "./registry-extra";
@@ -41,6 +42,7 @@ export async function MyProfile() {
       </div>
 
       <Bocw record={record} extra={extra} />
+      <MyBocw />
       <Baseline record={record} extra={extra} />
 
       <h2>{t("household")}</h2>

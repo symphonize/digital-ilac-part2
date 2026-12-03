@@ -6,11 +6,12 @@ import { Chip, Field, words } from "./ui";
 
 const RULES = {
   intake: { action: "propose_intake_config", fields: ["gender", "mobile", "dob", "address", "occupation"] },
-  field: { action: "propose_field_config", fields: ["activity", "worker_ref", "workers_present", "notes"] },
+  field: { action: "propose_field_config", fields: ["activity", "workers_present", "notes"] },
   referral: { action: "propose_referral_config", fields: [] },
   trip: { action: "propose_trip_config", fields: ["approval_required", "escort_required"] },
   milestone: { action: "propose_milestone_config", fields: [] },
   report: { action: "propose_report_config", fields: [] },
+  readiness: { action: "propose_readiness_config", fields: [] },
 } as const;
 const KEYS = Object.keys(RULES) as (keyof typeof RULES)[];
 const METRICS = ["cases_with_plan", "referrals_admitted", "milestones_achieved", "welfare_closed"];
@@ -20,11 +21,12 @@ const FILTERS = ["period", "centre"];
 export async function RuleText({ c }: { c: ConfigVersion }) {
   const { f, v, t } = await words();
   const { value } = c;
+  if (c.key === "readiness") return t(value.enabled ? "readinessOn" : "readinessOff");
   if (c.key === "referral") return t("clockDays", { n: value.sla_days ?? 0 });
   if (c.key === "trip") return <>{t(value.approval_required ? "tripApprovalOn" : "tripApprovalOff")}<br />{t(value.escort_required ? "tripEscortOn" : "tripEscortOff")}</>;
   if (c.key === "milestone") return <>{value.steps?.map((s, i) => `${i + 1}. ${s}`).join(" · ")}<br />{t("everyDays", { n: value.every_days ?? 0 })}</>;
   if (c.key === "report") return <>{t("measures")}: {value.metrics?.map((m) => v(`metric_${m}`)).join(", ")}<br />{t("permittedFilters")}: {value.filters?.map((x) => v(`filter_${x}`)).join(", ") || "—"}</>;
-  return <>{value.duplicate_threshold != null && <>{t("threshold")}: {value.duplicate_threshold}<br /></>}{t("requiredFields")}: {value.required.map(f).join(", ") || "—"}</>;
+  return <>{value.duplicate_threshold != null && <>{t("threshold")}: {value.duplicate_threshold}<br /></>}{t("requiredFields")}: {value.required.map(f).join(", ") || "—"}{!!value.extra?.length && <><br />{t("extraFields")}: {value.extra.map((e) => e.label_en).join(", ")}</>}</>;
 }
 
 async function Versions({ versions }: { versions: ConfigVersion[] }) {
@@ -114,11 +116,29 @@ export async function Configuration() {
                 </div>
                 <p className="muted">{t("clockRuleHelp")}</p>
               </>
+            ) : key === "readiness" ? (
+              <>
+                <fieldset className="checks column">
+                  <legend>{t("settings")}</legend>
+                  <label><input type="checkbox" name="enabled" value="true" defaultChecked={!!active.value.enabled} /> {t("readinessOn")}</label>
+                </fieldset>
+                <p className="muted">{t("readinessHelp")}</p>
+              </>
             ) : (
-              <fieldset className="checks">
-                <legend>{t("requiredFields")}</legend>
-                {RULES[key].fields.map((k: string) => <label key={k}><input type="checkbox" name="required" value={k} defaultChecked={active.value.required.includes(k)} /> {f(k)}</label>)}
-              </fieldset>
+              <>
+                <fieldset className="checks">
+                  <legend>{t("requiredFields")}</legend>
+                  {RULES[key].fields.map((k: string) => <label key={k}><input type="checkbox" name="required" value={k} defaultChecked={active.value.required.includes(k)} /> {f(k)}</label>)}
+                </fieldset>
+                {key === "intake" && (
+                  <div className="field wide">
+                    <label htmlFor="extra">{t("extraFields")}</label>
+                    <textarea id="extra" name="extra" rows={4} className="input" maxLength={900}
+                      defaultValue={active.value.extra?.map((e) => `${e.label_en} | ${e.label_te}${e.required ? " *" : ""}`).join("\n") ?? ""} />
+                    <p className="muted">{t("extraFieldsHelp")}</p>
+                  </div>
+                )}
+              </>
             )}
             <button className="btn btn-main">{t("saveRules")}</button>
           </ActionForm>
