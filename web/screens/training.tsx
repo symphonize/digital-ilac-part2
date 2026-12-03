@@ -1,5 +1,8 @@
 // DEM-04: S25 voluntary training, S26 trip authorisation, S27 trip reconciliation, and trip approval on S15.
 import { ActionForm } from "@/components/ActionForm";
+import { ReturnChoice } from "@/components/ReturnChoice";
+import { PassengerPick } from "@/components/PassengerPick";
+import Link from "next/link";
 import { RecordPicker } from "@/components/RecordPicker";
 import { read } from "@/lib/api";
 import { slugFor } from "@/lib/pages";
@@ -132,7 +135,7 @@ export async function Training({ query }: ScreenProps) {
 }
 
 export async function TripAuthorisation({ query }: ScreenProps) {
-  const [batches, trips, config, { f, t, date }] = await Promise.all([read<Batch[]>("list_batches"), read<Trip[]>("list_trips"), read<ConfigVersion[]>("list_config"), words()]);
+  const [batches, trips, config, candidates, { f, t, date, name }] = await Promise.all([read<Batch[]>("list_batches"), read<Trip[]>("list_trips"), read<ConfigVersion[]>("list_config"), read<Candidate[]>("list_candidates"), words()]);
   const rule = config.find((c) => c.key === "trip" && c.status === "active")!;
   const usable = batches.filter((b) => active(b).length > 0);
   const batch = usable.find((b) => b.id === query.id) ?? usable[0];
@@ -155,10 +158,8 @@ export async function TripAuthorisation({ query }: ScreenProps) {
               <Field name="fitness_until" label={f("fitness_until")} type="date" required />
               <Field name="escort_name" label={f("escort_name")} required={rule.value.escort_required} maxLength={120} />
             </div>
-            <fieldset className="checks column">
-              <legend>{t("passengers")}</legend>
-              {active(batch).map((e) => <label key={e.person_id}><input type="checkbox" name="passengers" value={e.person_id} defaultChecked /> {e.person_name} · {e.person_ref}</label>)}
-            </fieldset>
+            <PassengerPick name="passengers" label={t("passengers")} placeholder={t("passengerSearch")} none={t("noMatch")} remove={t("removePassenger")} count={t("passengerCount")}
+              options={candidates.map((c) => ({ id: c.id, name: name(c), ref: c.ref, extra: c.occupation ?? undefined }))} initial={active(batch).map((e) => e.person_id)} />
             <button className="btn btn-main">{t(rule.value.approval_required ? "sendForApproval" : "authoriseTrip")}</button>
           </ActionForm>
         </>
@@ -184,59 +185,80 @@ export async function TripAuthorisation({ query }: ScreenProps) {
   );
 }
 
-export async function Reconciliation() {
-  const [trips, { f, v, t }] = await Promise.all([read<Trip[]>("list_trips"), words()]);
+export async function Reconciliation({ query }: ScreenProps) {
+  const [trips, { f, v, t, date }] = await Promise.all([read<Trip[]>("list_trips"), words()]);
   const shown = trips.filter((x) => ["authorised", "departed", "completed"].includes(x.status));
+  const x = shown.find((r) => r.id === query.id);
+  if (!x) {
+    return (
+      <>
+        <p className="muted">{t("reconcileHelp")}</p>
+        {shown.length === 0 ? <p className="panel">{t("noTripsToReconcile")}</p> : (
+          <ul className="panel rows">
+            {shown.map((r) => (
+              <li key={r.id}>
+                <Link href={`/${slugFor("S27")}?id=${r.id}`}><strong className="mono">{r.ref}</strong></Link>
+                <span>{r.purpose}</span><span className="muted">{date(r.trip_date)} · {r.vehicle_number}</span>
+                <Chip value={r.status} label={v(`trip_${r.status}`)} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </>
+    );
+  }
+  const on = boarded(x);
+  const pending = on.filter((p) => p.back === "pending");
   return (
     <>
-      <p className="muted">{t("reconcileHelp")}</p>
-      {shown.length === 0 && <p className="panel">{t("noTripsToReconcile")}</p>}
-      <ul className="stack">
-        {shown.map((x) => {
-          const on = boarded(x);
-          return (
-            <li key={x.id} className="case">
-              <section className="panel"><TripFacts trip={x} /></section>
-              {x.status !== "authorised" && (
-                <Figures items={[[t("authorisedList"), x.passengers.length], [t("boardedCount"), on.length], [t("didNotTravel"), x.passengers.length - on.length],
-                  [t("returnedCount"), on.filter((p) => p.back === "returned").length], [t("otherArrangement"), on.filter((p) => p.back === "other_arrangement").length], [t("unaccounted"), on.filter((p) => p.back === "pending").length, true]]} />
-              )}
-              {x.status === "authorised" ? (
-                <ActionForm action="record_departure" className="panel step">
+      <p className="links"><Link href={`/${slugFor("S27")}`}>{t("backToTrips")}</Link></p>
+      <section className="panel"><TripFacts trip={x} /></section>
+      {x.status !== "authorised" && (
+        <Figures items={[[t("authorisedList"), x.passengers.length], [t("boardedCount"), on.length], [t("didNotTravel"), x.passengers.length - on.length],
+          [t("returnedCount"), on.filter((p) => p.back === "returned").length], [t("otherArrangement"), on.filter((p) => p.back === "other_arrangement").length],
+          [t("notReturnedCount"), on.filter((p) => p.back === "not_returned").length, true], [t("unaccounted"), pending.length, true]]} />
+      )}
+      {x.status === "authorised" ? (
+        <ActionForm action="record_departure" className="panel step">
+          <input type="hidden" name="trip_id" value={x.id} />
+          <fieldset className="checks column">
+            <legend>{t("whoBoarded")}</legend>
+            {x.passengers.map((p) => <label key={p.person_id}><input type="checkbox" name="boarded" value={p.person_id} /> {p.person_name} · {p.person_ref}</label>)}
+          </fieldset>
+          <div className="form-grid"><Field name="odometer_out" id={`out-${x.id}`} label={t("odometerOut")} type="number" required min={0} max={9999999} inputMode="numeric" /></div>
+          <button className="btn btn-main">{t("recordDeparture")}</button>
+        </ActionForm>
+      ) : <Manifest trip={x} />}
+      {x.status === "departed" && (
+        <>
+          {pending.length > 0 && (
+            <details className="panel case-details">
+              <summary>{t("returnOneByOne")}</summary>
+              {pending.map((p) => (
+                <ActionForm key={p.person_id} action="record_return" className="step">
+                  <h3>{t("returnFor", { name: p.person_name })}</h3>
                   <input type="hidden" name="trip_id" value={x.id} />
-                  <fieldset className="checks column">
-                    <legend>{t("whoBoarded")}</legend>
-                    {x.passengers.map((p) => <label key={p.person_id}><input type="checkbox" name="boarded" value={p.person_id} /> {p.person_name} · {p.person_ref}</label>)}
-                  </fieldset>
-                  <div className="form-grid"><Field name="odometer_out" id={`out-${x.id}`} label={t("odometerOut")} type="number" required min={0} max={9999999} inputMode="numeric" /></div>
-                  <button className="btn btn-main">{t("recordDeparture")}</button>
+                  <input type="hidden" name="person_id" value={p.person_id} />
+                  <div className="form-grid">
+                    <Select name="back" id={`back-${x.id}-${p.person_id}`} label={f("status")} required blank options={["returned", "other_arrangement"].map((k) => [k, v(`back_${k}`)])} />
+                    <Field name="note" id={`note-${x.id}-${p.person_id}`} label={t("noteIfOther")} maxLength={300} />
+                  </div>
+                  <button className="btn">{t("recordReturn")}</button>
                 </ActionForm>
-              ) : <Manifest trip={x} />}
-              {x.status === "departed" && (
-                <>
-                  {on.filter((p) => p.back === "pending").map((p) => (
-                    <ActionForm key={p.person_id} action="record_return" className="panel step">
-                      <h3>{t("returnFor", { name: p.person_name })}</h3>
-                      <input type="hidden" name="trip_id" value={x.id} />
-                      <input type="hidden" name="person_id" value={p.person_id} />
-                      <div className="form-grid">
-                        <Select name="back" id={`back-${x.id}-${p.person_id}`} label={f("status")} required blank options={["returned", "other_arrangement"].map((k) => [k, v(`back_${k}`)])} />
-                        <Field name="note" id={`note-${x.id}-${p.person_id}`} label={t("noteIfOther")} maxLength={300} />
-                      </div>
-                      <button className="btn">{t("recordReturn")}</button>
-                    </ActionForm>
-                  ))}
-                  <ActionForm action="complete_trip" className="step">
-                    <input type="hidden" name="trip_id" value={x.id} />
-                    <div className="form-grid"><Field name="odometer_in" id={`in-${x.id}`} label={t("odometerIn")} type="number" required min={x.odometer_out ?? 0} max={9999999} inputMode="numeric" /></div>
-                    <button className="btn btn-main">{t("completeTrip")}</button>
-                  </ActionForm>
-                </>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+              ))}
+            </details>
+          )}
+          <ActionForm action="complete_trip" className="panel step">
+            <input type="hidden" name="trip_id" value={x.id} />
+            <div className="form-grid"><Field name="odometer_in" id={`in-${x.id}`} label={t("odometerIn")} type="number" required min={x.odometer_out ?? 0} max={9999999} inputMode="numeric" /></div>
+            {pending.length > 0 && (
+              <ReturnChoice people={pending.map((p) => ({ id: p.person_id, text: `${p.person_name} · ${p.person_ref}` }))}
+                text={{ legend: t("returnQuestion"), all: t("everyoneCame"), some: t("someoneStayed"), who: t("whoDidNotReturn") }} />
+            )}
+            <button className="btn btn-main">{t("completeTrip")}</button>
+          </ActionForm>
+        </>
+      )}
     </>
   );
 }

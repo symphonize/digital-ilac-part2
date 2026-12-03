@@ -4,6 +4,8 @@ import { getTranslations } from "next-intl/server";
 import { read } from "@/lib/api";
 import { slugFor } from "@/lib/pages";
 import { canOpen, type Role } from "@/lib/roles";
+import type { ApplicationList } from "@/lib/bocw-form";
+import { ApplicationTable, BocwFigures, bocwLabels } from "./bocw";
 import { RuleText } from "./config";
 import { CounsellorHome } from "./counselling";
 import { EmployerHome, EmploymentHome } from "./employment";
@@ -12,28 +14,10 @@ import { FOLLOW_UP_ROLES, FollowUps } from "./followups";
 import { ReferralTable } from "./referrals";
 import { TrainingHome } from "./training";
 import { WorkerHome } from "./worker";
-import type { Account, Activity, ConfigVersion, Correction, DuplicateCase, FieldRecord, PersonRow, Referral, ScreenProps, ServiceRequest, Source, Trip } from "./types";
+import type { Account, ConfigVersion, Correction, DuplicateCase, FieldRecord, PersonRow, Referral, ScreenProps, ServiceRequest, Source, Trip } from "./types";
 import { Chip, PeopleTable, words } from "./ui";
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (<><h2>{title}</h2>{children}</>);
-
-async function ActivityTable({ rows, limit }: { rows: Activity[]; limit?: number }) {
-  const [{ v, t, time }] = await Promise.all([words()]);
-  const list = limit ? rows.slice(0, limit) : rows;
-  if (!list.length) return <p className="panel">{t("noActivity")}</p>;
-  return (
-    <div className="table-wrap">
-      <table>
-        <thead><tr><th>{t("when")}</th><th>{t("whatHappened")}</th><th>{t("who")}</th><th>{t("note")}</th></tr></thead>
-        <tbody>
-          {list.map((a) => (
-            <tr key={a.id}><td>{time(a.at)}</td><td>{v(`event_${a.action}`)}</td><td>{a.by ?? "—"}{a.role && <><br /><span className="muted">{v(`role_${a.role}`)}</span></>}</td><td>{a.reason ?? "—"}</td></tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 const referrals = () => read<Referral[]>("list_referrals");
 const count = <T,>(list: T[], test: (x: T) => boolean) => list.filter(test).length;
@@ -44,7 +28,7 @@ async function RoleFigures({ role }: { role: Role }) {
   const empty = t("noRecords");
 
   if (role === "admin") {
-    const [accounts, config, activity] = await Promise.all([read<Account[]>("list_accounts"), read<ConfigVersion[]>("list_config"), read<Activity[]>("list_activity")]);
+    const [accounts, config] = await Promise.all([read<Account[]>("list_accounts"), read<ConfigVersion[]>("list_config")]);
     return (
       <>
         <Figures items={[[t("activeAccounts"), count(accounts, (a) => a.active)], [t("rulesInUse"), count(config, (c) => c.status === "active")]]} hrefs={[`/${slugFor("S04")}`, `/${slugFor("S05")}`]} />
@@ -62,7 +46,15 @@ async function RoleFigures({ role }: { role: Role }) {
             <tbody>{accounts.map((a) => <tr key={a.name_en}><td>{name(a)}</td><td>{v(`role_${a.role}`)}</td><td>{a.centre}</td><td><Chip value={a.active ? "active" : "rejected"} label={t(a.active ? "activeLabel" : "inactive")} /></td></tr>)}</tbody>
           </table></div>
         </Section>
-        <Section title={t("recentActivity")}><ActivityTable rows={activity} limit={10} /></Section>
+      </>
+    );
+  }
+  if (role === "alo") {
+    const [list, l] = await Promise.all([read<ApplicationList>("list_bocw"), bocwLabels()]);
+    return (
+      <>
+        <BocwFigures list={list} />
+        <Section title={l.pendingTitle}><ApplicationTable rows={list.rows.filter((a) => a.status === "pending")} empty={l.nonePending} /></Section>
       </>
     );
   }
@@ -76,12 +68,14 @@ async function RoleFigures({ role }: { role: Role }) {
     );
   }
   if (role === "supervisor") {
+    const [bocw, l] = await Promise.all([read<ApplicationList>("list_bocw", { status: "pending" }), bocwLabels()]);
     const [people, cases, corrections, field, list, trips] = await Promise.all([read<PersonRow[]>("list_persons"), read<DuplicateCase[]>("list_duplicates"), read<Correction[]>("list_corrections"), read<FieldRecord[]>("list_field_records"), referrals(), read<Trip[]>("list_trips")]);
     return (
       <>
-        <Figures items={[[t("recordsToVerify"), count(people, (p) => p.status === "provisional"), true], [t("duplicatesOpen"), count(cases, (c) => c.status === "open"), true], [t("correctionRequests"), corrections.length, true], [t("heldForReview"), count(field, (r) => r.status === "conflict"), true], [t("closuresToVerify"), count(list, (r) => r.status === "closure_requested"), true], [t("overdueReferrals"), count(list, (r) => r.overdue), true], [t("tripsToApprove"), count(trips, (x) => x.status === "awaiting_approval"), true]]} hrefs={[`/${slugFor("S15")}`, `/${slugFor("S14")}`, `/${slugFor("S15")}`, `/${slugFor("S18")}`, `/${slugFor("S22")}`, `/${slugFor("S22")}`, `/${slugFor("S15")}`]} />
-        <Section title={t("referralsNeedingAttention")}><ReferralTable referrals={list.filter((r) => r.overdue || r.status === "closure_requested")} role={role} empty={t("nothingToApprove")} /></Section>
-        <Section title={t("recordsToVerify")}><PeopleTable people={people.filter((p) => p.status === "provisional" || p.status === "review")} screen={canOpen(role, "S13") ? "S13" : "S15"} empty={t("nothingToApprove")} /></Section>
+        <Figures items={[[l.countPending, bocw.counts.pending, true], [t("recordsToVerify"), count(people, (p) => p.status === "provisional" && p.bocw_app?.status !== "pending")], [t("duplicatesOpen"), count(cases, (c) => c.status === "open"), true], [t("correctionRequests"), corrections.length, true], [t("heldForReview"), count(field, (r) => r.status === "conflict"), true], [t("closuresToVerify"), count(list, (r) => r.status === "closure_requested"), true], [t("overdueReferrals"), count(list, (r) => r.overdue), true], [t("tripsToApprove"), count(trips, (x) => x.status === "awaiting_approval"), true]]} hrefs={[`/${slugFor("S15")}`, `/${slugFor("S14")}`, `/${slugFor("S15")}`, `/${slugFor("S18")}`, `/${slugFor("S22")}`, `/${slugFor("S22")}`, `/${slugFor("S15")}`]} />
+        <Section title={l.pendingTitle}><ApplicationTable rows={bocw.rows} empty={l.nonePending} review /></Section>
+        <Section title={t("referralsNeedingAttention")}><ReferralTable referrals={list.filter((r) => r.overdue || r.status === "closure_requested")} role={role} empty={t("noRecords")} /></Section>
+        <Section title={t("otherRecords")}><PeopleTable people={people.filter((p) => (p.status === "provisional" || p.status === "review") && p.bocw_app?.status !== "pending")} screen={canOpen(role, "S13") ? "S13" : "S15"} empty={t("nothingToApprove")} /></Section>
       </>
     );
   }
@@ -153,13 +147,5 @@ export async function Dashboard({ user }: ScreenProps) {
 }
 
 export async function WorkAndActivity({ user }: ScreenProps) {
-  const [activity, { t }] = await Promise.all([read<Activity[]>("list_activity"), words()]);
-  return (
-    <>
-      {FOLLOW_UP_ROLES.includes(user.role) && <FollowUps role={user.role} />}
-      <h2>{t("recentActivity")}</h2>
-      <p className="muted">{t(user.role === "admin" ? "activityAll" : "activityOwn")}</p>
-      <ActivityTable rows={activity} />
-    </>
-  );
+  return FOLLOW_UP_ROLES.includes(user.role) ? <FollowUps role={user.role} /> : null;
 }

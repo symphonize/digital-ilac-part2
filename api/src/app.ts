@@ -30,6 +30,8 @@ export const FUNCTIONS = new Set([
   "save_source", "publish_source", "withdraw_source", "list_sources", "set_ai", "admin_accounts", "set_account", "list_security_events",
   "recovery_status", "probe_targets", "record_denial",
   "list_follow_ups", "list_notifications", "read_notifications", "attach_document", "list_document_files", "get_document_file", "record_payment", "list_payments", "list_candidates", "list_employers", "list_vacancies", "list_events", "list_offers", "list_batches", "list_trips",
+  "get_field_record", "propose_readiness_config", "add_readiness_check", "list_readiness",
+  "edit_bocw_worker", "list_bocw_edits", "seed_aadhaar", "bocw_report", "chowk_report", "list_jurisdiction", "add_jurisdiction", "remove_jurisdiction", "file_grievance", "act_grievance", "list_grievances", "get_grievance", "submit_bocw", "renew_registration", "decide_bocw", "remove_bocw", "list_bocw", "get_bocw", "get_bocw_file", "find_bocw_workers", "my_bocw",
 ]);
 
 /** Database error codes as HTTP answers. Anything else is a server error and stays in the log. */
@@ -49,9 +51,31 @@ function failure(error: { code?: string; message: string }): [number, { error: s
 export function createApp(clientFor: ClientFor = supabaseFor) {
   const app = express();
   app.disable("x-powered-by");
-  app.use(express.json({ limit: "4mb" }));
+  app.use(express.json({ limit: "5mb" }));
 
   app.get("/health", (_req, res) => { res.json({ ok: true }); });
+
+  // The one question anyone may ask without signing in: a worker's registration status.
+  const asked = new Map<string, number[]>();
+  /** True once a key has been used the allowed number of times in ten minutes; otherwise counts this use. */
+  const tooOften = (key: string, allowed: number) => {
+    // shortcut: counted in this process only; use the gateway's limit when several instances run.
+    const now = Date.now();
+    const recent = (asked.get(key) ?? []).filter((t) => now - t < 600_000);
+    if (recent.length >= allowed) return true;
+    if (asked.size > 10_000) asked.clear();
+    asked.set(key, [...recent, now]);
+    return false;
+  };
+  app.post("/public/bocw-status", async (req, res) => {
+    const { by, value } = (req.body ?? {}) as { by?: unknown; value?: unknown };
+    if (!["registration", "mobile", "aadhaar"].includes(by as string) || typeof value !== "string" || value.length > 60) { res.status(400).json({ error: "invalid_value" }); return; }
+    // The total limit slows anyone who walks through numbers one after another.
+    if (tooOften(`${by}:${value}`, 8) || tooOften("all", 120)) { res.status(429).json({ error: "too_many" }); return; }
+    const { data, error } = await clientFor(process.env.SUPABASE_ANON_KEY ?? "").rpc("check_bocw_status", { p: { by, value } });
+    if (error) throw error;
+    res.set("Cache-Control", "no-store").json({ data });
+  });
 
   app.get("/me", async (req, res) => {
     const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];

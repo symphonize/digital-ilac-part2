@@ -65,7 +65,7 @@ test("new capture rules apply after approval, and the refused record can be comp
   await assert.rejects(call(REG, "submit_field_record", late), /missing_fields:notes/);
   assert.equal((await call(REG, "submit_field_record", { ...late, notes: "Checked shelter" })).status, "recorded");
   const versions = await call<any[]>(ADMIN, "list_config");
-  assert.deepEqual(versions.filter((c) => c.status === "active").map((c) => c.key).sort(), ["field", "intake", "milestone", "referral", "report", "trip"]);
+  assert.deepEqual(versions.filter((c) => c.status === "active").map((c) => c.key).sort(), ["field", "intake", "milestone", "readiness", "referral", "report", "trip"]);
 });
 
 test("a worker asks for a correction and only a supervisor applies it", async () => {

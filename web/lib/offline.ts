@@ -6,6 +6,7 @@ import Dexie, { type EntityTable } from "dexie";
 export type Capture = {
   id: string; worksite_id: string; worksite: string; kind: string; entry_mode: string; activity: string;
   worker_ref: string; workers_present: string; notes: string; captured_at: string;
+  lat?: string; lng?: string; geo_image?: string;
 };
 export type QueueState = "pending" | "synced" | "conflict" | "error";
 export type Queued = { id: string; owner: string; capturedAt: string; state: QueueState; ref?: string; error?: string; fields?: string[]; iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer };
@@ -38,9 +39,20 @@ export async function enqueue(owner: string, capture: Capture) {
 export const queue = async (owner: string) => (await db.queue.where("owner").equals(owner).toArray()).sort((a, b) => b.capturedAt.localeCompare(a.capturedAt));
 export const remove = (id: string) => db.queue.delete(id);
 
+// A switch for showing the offline behaviour without changing browser settings: while on, records stay on the device.
+let forced = false;
+try { forced = typeof sessionStorage !== "undefined" && sessionStorage.getItem("ilac-offline") === "1"; } catch { /* storage may be blocked */ }
+export const isForcedOffline = () => forced;
+export const isOnline = () => navigator.onLine && !forced;
+export function setForcedOffline(value: boolean) {
+  forced = value;
+  try { sessionStorage.setItem("ilac-offline", value ? "1" : "0"); } catch { /* storage may be blocked */ }
+  window.dispatchEvent(new Event("ilac-connection"));
+}
+
 /** Sends everything waiting. Safe to call at any time: the server stores each record number once. */
 export async function sync(owner: string) {
-  if (!navigator.onLine) return false;
+  if (!isOnline()) return false;
   const run = async () => {
     for (const item of await db.queue.where("owner").equals(owner).filter((q) => q.state === "pending").toArray()) {
       let response: Response;

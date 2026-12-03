@@ -1,10 +1,14 @@
 "use client";
-import { Menu } from "lucide-react";
+import { ChevronDown, Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export function Nav({ items, label, menu, children }: { items: { href: string; label: string; icon: React.ReactNode }[]; label: string; menu: string; children: React.ReactNode }) {
+export type NavLinkItem = { href: string; label: string; icon: React.ReactNode };
+export type NavEntry = NavLinkItem | { label: string; icon: React.ReactNode; items: NavLinkItem[] };
+
+export function Nav({ items, label, menu, children }: { items: NavEntry[]; label: string; menu: string; children: React.ReactNode }) {
   const path = usePathname();
+  const link = (i: NavLinkItem) => <li key={i.href}><Link href={i.href} aria-current={path === i.href ? "page" : undefined}>{i.icon}<span>{i.label}</span></Link></li>;
   return (
     <aside className="side">
       {children}
@@ -14,9 +18,15 @@ export function Nav({ items, label, menu, children }: { items: { href: string; l
       </details>
       <nav aria-label={label}>
         <ul>
-          {items.map((i) => (
-            <li key={i.href}><Link href={i.href} aria-current={path === i.href ? "page" : undefined}>{i.icon}<span>{i.label}</span></Link></li>
-          ))}
+          {items.map((i) => ("items" in i ? (
+            // A section opens on its own when the page shown is one of its own.
+            <li key={i.label}>
+              <details className="side-group" open={i.items.some((x) => x.href === path)}>
+                <summary>{i.icon}<span>{i.label}</span><ChevronDown aria-hidden="true" className="side-chevron" /></summary>
+                <ul>{i.items.map(link)}</ul>
+              </details>
+            </li>
+          ) : link(i)))}
         </ul>
       </nav>
     </aside>

@@ -1,21 +1,23 @@
 // S12 household, S13 profile and development plan, S39 the worker's own profile.
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/ActionForm";
 import { ACCOUNTS } from "@/lib/accounts";
 import { read } from "@/lib/api";
 import { slugFor } from "@/lib/pages";
 import { canOpen } from "@/lib/roles";
-import { REGISTRATION_FEE } from "@/lib/fees";
-import type { HouseholdExtra, Payment, PersonRow, Record360, ScreenProps } from "./types";
+import type { ConfigVersion, HouseholdExtra, Payment, PersonRow, Record360, ScreenProps } from "./types";
 import { Documents } from "./documents";
 import { Baseline, Bocw } from "./registry-extra";
 import { Finder } from "./finder";
 import { Chip, Field, Select, words } from "./ui";
 
-const STAFF = ACCOUNTS.filter((a) => a.centre === "S12" && ["registration", "supervisor", "counsellor", "facilitation", "training"].includes(a.role))
+const STAFF = ACCOUNTS.filter((a) => a.centre === "S12" && ["registration", "alo", "supervisor", "counsellor", "facilitation", "training"].includes(a.role))
   .map((a) => [a.en, a.en] as [string, string]);
+
+/** The two officers who register workers. */
+const isDesk = (role: ScreenProps["user"]["role"]) => role === "registration" || role === "alo";
 
 /** Find a worker (search, QR code, or the first ten by name) and open the one named in the address. */
 async function choose(query: ScreenProps["query"], screen: string) {
@@ -50,14 +52,23 @@ async function Heading({ record, user, screen }: { record: Record360; user: Scre
   );
 }
 
-async function Details({ record }: { record: Record360 }) {
+async function Details({ record, user }: { record: Record360; user: ScreenProps["user"] }) {
   const { f, v, date } = await words();
   const p = record.person;
+  // Extra fields the Administrator added to registration, shown under their own labels.
+  const labels = Object.keys(p.extra ?? {}).length && ["registration", "alo", "supervisor", "counsellor"].includes(user.role)
+    ? ((await read<ConfigVersion[]>("list_config")).find((c) => c.key === "intake" && c.status === "active")?.value.extra ?? []) : [];
+  const te = (await getLocale()) === "te";
   const rows: [string, string | number | null][] = [
     ["gender", p.gender && v(p.gender)], ["dob", p.dob && date(p.dob)], ["mobile", p.mobile], ["address", p.address], ["occupation", p.occupation],
     ["experience_years", p.experience_years], ["source", v(p.source)],
   ];
-  return <dl className="panel facts">{rows.map(([key, value]) => <div key={key}><dt>{f(key)}</dt><dd>{value ?? "—"}</dd></div>)}</dl>;
+  return (
+    <dl className="panel facts">
+      {rows.map(([key, value]) => <div key={key}><dt>{f(key)}</dt><dd>{value ?? "—"}</dd></div>)}
+      {labels.filter((e) => p.extra?.[e.key]).map((e) => <div key={e.key}><dt>{te ? e.label_te : e.label_en}</dt><dd>{p.extra?.[e.key]}</dd></div>)}
+    </dl>
+  );
 }
 
 export async function Members({ record }: { record: Record360 }) {
@@ -81,7 +92,7 @@ export async function Household({ user, query }: ScreenProps) {
   const { record, picker } = await choose(query, "S12");
   if (!record) return picker;
   const [{ f, v, t }, extra] = await Promise.all([words(), read<HouseholdExtra>("get_household", { id: record.person.id })]);
-  const desk = record.person.status !== "linked" && user.role === "registration";
+  const desk = record.person.status !== "linked" && isDesk(user.role);
   const opts = (...keys: string[]) => keys.map((k) => [k, v(k)] as [string, string]);
   return (
     <>
@@ -119,7 +130,7 @@ export async function Profile({ user, query }: ScreenProps) {
   const today = new Date().toISOString().slice(0, 10);
   const inTwoWeeks = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
   const roles = await getTranslations("roles");
-  const desk = open && user.role === "registration";
+  const desk = open && isDesk(user.role);
   const [extra, payments] = await Promise.all([read<HouseholdExtra>("get_household", { id: p.id }), read<Payment[]>("list_payments", { person_id: p.id })]);
   return (
     <>
@@ -129,31 +140,19 @@ export async function Profile({ user, query }: ScreenProps) {
       {query.done === "review" && <p className="notice" role="status">{t("registeredReview")}</p>}
       {p.status === "linked" && <p className="notice notice-error">{t("linkedNotice")} <Link href={`/${slugFor("S13")}?id=${p.linked_to}`}>{t("openLinked")}</Link></p>}
       {record.open_cases > 0 && canOpen(user.role, "S14") && <p className="notice"><Link href={`/${slugFor("S14")}`}>{t("openDuplicates")}</Link></p>}
-      <Details record={record} />
-      <Bocw record={record} extra={extra} edit={desk} />
+      <Details record={record} user={user} />
+      <p className="links"><a href={`/print/la-01?id=${p.id}`} target="_blank">{(await getTranslations("la01"))("print")}</a></p>
+      <Bocw record={record} extra={extra} edit={desk ? user.role : undefined} />
 
       <h2>{t("documents")}</h2>
       <Documents record={record} receive={desk} />
 
-      {(payments.length > 0 || desk) && (
+      {payments.length > 0 && (
         <>
           <h2>{t("feeTitle")}</h2>
-          {payments.length === 0 ? <p className="panel">{t("feeNone")}</p> : (
-            <ul className="panel rows">
-              {payments.map((x) => <li key={x.id}><span className="mono">{x.ref}</span><span>₹{x.amount} · {v(`fee_${x.mode}`)}</span><span className="mono muted">{x.reference}</span><span className="muted">{time(x.at)} · {x.by_name}</span></li>)}
-            </ul>
-          )}
-          {desk && (
-            <ActionForm action="record_payment" className="panel" reset>
-              <input type="hidden" name="person_id" value={p.id} />
-              <div className="form-grid">
-                <Select name="fee_mode" label={t("feeMode")} required options={["cash", "upi"].map((k) => [k, v(`fee_${k}`)])} />
-                <Field name="fee_amount" label={t("feeAmount")} type="number" required min={1} max={100000} step="0.01" defaultValue={REGISTRATION_FEE} />
-                <Field name="fee_reference" label={t("feeReference")} required minLength={3} maxLength={60} autoComplete="off" />
-              </div>
-              <button className="btn btn-main">{t("recordPayment")}</button>
-            </ActionForm>
-          )}
+          <ul className="panel rows">
+            {payments.map((x) => <li key={x.id}><span className="mono">{x.ref}</span><span>₹{x.amount} · {v(`fee_${x.mode}`)}</span><span className="mono muted">{x.reference}</span><span className="muted">{time(x.at)} · {x.by_name}</span></li>)}
+          </ul>
         </>
       )}
 
@@ -201,7 +200,7 @@ export async function Profile({ user, query }: ScreenProps) {
         </ActionForm>
       )}
 
-      {(user.role === "supervisor" || user.role === "registration") && (
+      {(user.role === "supervisor" || isDesk(user.role)) && (
         <details className="panel history">
           <summary><strong>{t("history")}</strong> <span className="muted">· {record.history.length}</span></summary>
           <ol className="rows">

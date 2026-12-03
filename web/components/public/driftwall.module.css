@@ -1,0 +1,53 @@
+/* Drift Wall: columns of photographs drifting in opposite directions. Only transform is animated. */
+.wall {
+  --wall-h: clamp(380px, 52vw, 560px);
+  --gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gap);
+  height: var(--wall-h);
+  overflow: hidden;
+  border-radius: var(--radius-panel, 10px);
+  background: var(--color-concrete, #eceef1);
+  padding: 0 var(--gap);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 12%, #000 88%, transparent 100%);
+}
+.col { overflow: hidden; contain: layout paint; }
+.track {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-direction: column; gap: var(--gap);
+  will-change: transform;
+  animation-duration: var(--dur, 40s);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-play-state: paused;
+}
+.down { animation-name: drift-down; }
+.up { animation-name: drift-up; }
+.running .track { animation-play-state: running; }
+.wall:hover .track, .wall:focus-within .track { animation-play-state: paused; }
+.track li { flex: none; }
+.track a { display: block; overflow: hidden; border-radius: 8px; background: var(--color-surface-muted, #eceef1); }
+.track img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; transition: transform 0.3s ease; }
+.track a:hover img, .track a:focus-visible img { transform: scale(1.05); }
+.track a:focus-visible { outline: 3px solid var(--color-focus, #1f2f63); outline-offset: -3px; }
+
+/* The track holds two copies of the pictures: moving by half its height loops without a jump. */
+@keyframes drift-down { from { transform: translate3d(0, -50%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes drift-up { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -50%, 0); } }
+
+@media (max-width: 900px) {
+  .wall { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .col[data-col="3"] { display: none; }
+}
+@media (max-width: 560px) {
+  .wall { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .col[data-col="2"] { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wall { height: auto; max-height: 560px; overflow-y: auto; -webkit-mask-image: none; mask-image: none; padding: var(--gap); }
+  .track { animation: none; }
+  .track li[aria-hidden="true"] { display: none; }
+  .track img { transition: none; }
+}
