@@ -4,7 +4,7 @@ import { codeMatches, CODE_SECONDS, newCode } from "@/lib/code";
 import { coreApiUrl } from "@/lib/core-api";
 import { cookieOptions } from "@/lib/supabase";
 
-export type Status = { name: string; reg_no: string; aadhaar: string | null; father: string | null; trade: string | null; reg_date: string | null; valid_until: string | null; district: string | null; office: string | null };
+export type Status = { status: "registered" | "pending" | "returned" | "rejected"; application_no?: string; applied_on?: string | null; name: string; reg_no: string; aadhaar: string | null; father: string | null; trade: string | null; reg_date: string | null; valid_until: string | null; district: string | null; office: string | null };
 export type Answer = { found: Status | null } | { problem: "captchaWrong" | "tooMany" | "failed" };
 const COOKIE = "status_captcha";
 

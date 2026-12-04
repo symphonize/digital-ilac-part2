@@ -11,7 +11,7 @@ import { ApplicationTable, bocwLabels } from "./bocw";
 import { Documents } from "./documents";
 import { Members } from "./person";
 import { ReferralTable } from "./referrals";
-import type { Correction, DuplicateCase, Person, PersonRow, Record360, Referral, ScreenProps, Trip } from "./types";
+import type { DuplicateNotes, Correction, DuplicateCase, Person, PersonRow, Record360, Referral, ScreenProps, Trip } from "./types";
 import { TripApprovals } from "./training";
 import { Chip, Field, PeopleTable, Select, words } from "./ui";
 
@@ -30,7 +30,7 @@ export async function Registry({ user, query }: ScreenProps) {
   );
 }
 
-async function Compare({ a, b }: { a: Person; b: Person }) {
+export async function Compare({ a, b }: { a: Person; b: Person }) {
   const { f, v, t, date } = await words();
   const rows: [string, (p: Person) => string | null][] = [
     ["ref", (p) => p.ref], ["name_en", (p) => p.name_en], ["gender", (p) => p.gender && v(p.gender)], ["dob", (p) => p.dob && date(p.dob)],
@@ -52,14 +52,37 @@ async function Compare({ a, b }: { a: Person; b: Person }) {
 }
 
 export async function Duplicates({ user, query }: ScreenProps) {
-  const [cases, { v, t, time }] = await Promise.all([read<DuplicateCase[]>("list_duplicates"), words()]);
+  const [cases, notes, { v, t, time }] = await Promise.all([read<DuplicateCase[]>("list_duplicates"), read<DuplicateNotes>("list_duplicate_notes"), words()]);
   const decides = user.role === "supervisor";
-  if (!cases.length) return <p className="panel">{t("noDuplicates")}</p>;
+  const elsewhere = notes.elsewhere?.length > 0 && (
+    <>
+      <h2>{t("heldElsewhere")}</h2>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>{t("record")}</th><th>{t("aadhaarShort")}</th><th>{t("registeredAt")}</th><th>{t("receivedOn")}</th></tr></thead>
+          <tbody>{notes.elsewhere.map((x) => <tr key={x.ref}><td>{x.name} <span className="mono muted">{x.ref}</span></td><td className="mono">{x.aadhaar}</td><td>{x.centre}</td><td>{time(x.at)}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </>
+  );
+  const reported = notes.reports.length > 0 && (
+    <>
+      <h2>{t("wrongMatches")}</h2>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>{t("record")}</th><th>{t("reason")}</th><th>{t("reportedBy")}</th></tr></thead>
+          <tbody>{notes.reports.map((r) => <tr key={r.id}><td>{r.name} <span className="mono muted">{r.ref}</span></td><td>{r.reason}</td><td>{r.by_name}<br /><span className="muted">{time(r.at)}</span></td></tr>)}</tbody>
+        </table>
+      </div>
+    </>
+  );
+  if (!cases.length) return <>{!elsewhere && <p className="panel">{t("noDuplicates")}</p>}{elsewhere}{reported}</>;
   return (
+    <>
     <ul className="stack">
       {cases.map((c) => (
         <li key={c.id} className="panel">
-          <details className="case-details" open={query.case === String(c.id) || undefined}>
+          <details className="case-details" open={query.case === String(c.id) || c.status === "open" || undefined}>
             <summary>
               <strong>{c.new.name_en}</strong> <span className="mono muted">{c.new.ref}</span> <span className="muted">↔</span> <strong>{c.existing.name_en}</strong> <span className="mono muted">{c.existing.ref}</span>
               <span className="summary-meta"><span>{t("matchScore", { score: c.score })}</span><Chip value={c.status} label={v(`case_${c.status}`)} /></span>
@@ -68,6 +91,7 @@ export async function Duplicates({ user, query }: ScreenProps) {
             <span>{t("matchedOn")}: {c.reasons.map((r) => v(`match_${r}`)).join(", ")}</span>
           </div>
           <Compare a={c.new} b={c.existing} />
+          {notes.reasons[String(c.id)] && <p className="notice">{t("officerReason")} {notes.reasons[String(c.id)]}</p>}
           {canOpen(user.role, "S13") && (
             <p className="links">
               <Link href={`/${slugFor("S13")}?id=${c.new.id}`}>{c.new.ref}</Link>
@@ -92,11 +116,23 @@ export async function Duplicates({ user, query }: ScreenProps) {
               </div>
             </ActionForm>
           )}
-          {!decides && c.status === "open" && <p className="muted">{t("awaitingSupervisor")}</p>}
+          {!decides && c.status === "open" && (
+            <>
+              <p className="muted">{t("awaitingSupervisor")}</p>
+              <ActionForm action="note_duplicate">
+                <input type="hidden" name="case_id" value={c.id} />
+                <div className="field"><label htmlFor={`note-${c.id}`}>{t("whyDifferent")}</label><input id={`note-${c.id}`} name="reason" required minLength={5} maxLength={300} className="input" defaultValue={notes.reasons[String(c.id)] ?? ""} /></div>
+                <button className="btn">{t("sendToSupervisor")}</button>
+              </ActionForm>
+            </>
+          )}
           </details>
         </li>
       ))}
     </ul>
+    {elsewhere}
+    {reported}
+    </>
   );
 }
 

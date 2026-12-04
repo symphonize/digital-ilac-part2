@@ -36,7 +36,7 @@ export function La01Sheet({ record }: { record: Record360 }) {
   ];
   return (
     <article className="la01">
-      <header><strong>APBOCWWB · LA-01</strong><h1>{l("title")}</h1></header>
+      <header><strong>APBOCWWB</strong><h1>{l("title")}</h1></header>
       <table><tbody>{rows.map(([k, x]) => <tr key={k}><th scope="row">{k}</th><td>{x}</td></tr>)}</tbody></table>
       <table>
         <thead><tr><th>{l("serial")}</th><th>{l("member")}</th><th>{f("relation")}</th><th>{f("service_requested")}</th><th>{f("next_action")}</th></tr></thead>

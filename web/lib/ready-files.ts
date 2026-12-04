@@ -37,3 +37,8 @@ export function readyFile(kind: FileKind, name: string, oldId: string): { data: 
   };
   return { name: "old-id-card.jpg", data: picture(600, 380, (c) => { c.fillStyle = "#14215b"; c.fillRect(0, 0, 600, 70); c.fillStyle = "#fff"; c.font = "bold 24px sans-serif"; c.fillText("APBOCWWB", 300, 45); c.fillStyle = "#14215b"; c.font = "26px sans-serif"; c.fillText(who, 300, 180, 560); c.font = "22px sans-serif"; c.fillText(oldId, 300, 240, 560); }) };
 }
+
+/** The file attached for a family member by one press of Upload. It names the paper and the person, and carries no number. */
+export function readyPaper(title: string, name: string): { data: string; name: string } {
+  return { name: `${title.toLowerCase().replace(/[^a-z]+/g, "-").replace(/(^-|-$)/g, "") || "document"}.pdf`, data: pdf([title.toUpperCase(), "", `Name: ${name || "Family member"}`, "Received at the ILAC centre."]) };
+}

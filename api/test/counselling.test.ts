@@ -75,9 +75,9 @@ test("the report counts the records, stays in scope and hides restricted details
   const board = await call(DISTRICT, "mis_report");
   assert.deepEqual(board.centres, ["S12"]);
   const figures = Object.fromEntries(board.figures.map((f: any) => [f.metric, [f.numerator, f.denominator]]));
-  assert.deepEqual(figures, { cases_with_plan: [1, 1], referrals_admitted: [1, 1], milestones_achieved: [1, 3], welfare_closed: [0, 0] });
+  assert.deepEqual(figures, { dependents_counselled: [0, 1], appointments_completed: [0, 1], interest_assessed: [0, 1], iecp_prepared: [1, 1], iecp_active: [1, 1], plans_completed: [0, 1], followups_pending: [1, 2], continuation_verified: [0, 0], admissions_verified: [0, 0], vocational_verified: [0, 1], scholarships_received: [0, 0], milestones_achieved: [1, 3], welfare_closed: [0, 0] });
   assert.doesNotMatch(JSON.stringify(board), /Charan|finances|Polytechnic diploma/);
-  assert.equal((await call(SUP, "mis_report", { centre: "S12" })).figures.length, 4);
+  assert.equal((await call(SUP, "mis_report", { centre: "S12" })).figures.length, 13);
   await no(call(DISTRICT, "mis_report", { centre: "S09" }), /not_permitted/);
   await no(call(COUNSEL, "mis_report"), /not_permitted/);
   const past = await call(DISTRICT, "mis_report", { from: "2020-01-01", to: "2020-12-31" });
@@ -98,7 +98,8 @@ test("rule changes alter the permitted filters, measures and milestones", async 
   await no(call(DISTRICT, "governed_query", { metric: "milestones_achieved" }), /metric_not_permitted/);
   await no(call(ADMIN, "propose_report_config", { metrics: ["names"], filters: [] }), /invalid_value/);
   await call(ADMIN, "propose_milestone_config", { steps: "Home visit\nSchool visit", every_days: "14" });
-  await call(COUNSEL, "close_case", { case_id: caseId, outcome: "continuing_education", note: "Admitted to diploma" });
+  await assert.rejects(call(COUNSEL, "close_case", { case_id: caseId, outcome: "continuing_education", note: "Admitted to diploma" }), /mandatory_open/);
+  await call(COUNSEL, "close_case", { case_id: caseId, outcome: "discontinued", note: "Family moved away" });
   await no(call(COUNSEL, "add_case_note", { case_id: caseId, note: "Late note here" }), /case_closed/);
   const second = (await call(COUNSEL, "open_case", { member_id: child, concern: "Follow-up support", consent: "true" })).id;
   const cases = await call<any[]>(COUNSEL, "list_cases");

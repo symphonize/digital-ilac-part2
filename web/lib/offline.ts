@@ -7,6 +7,9 @@ export type Capture = {
   id: string; worksite_id: string; worksite: string; kind: string; entry_mode: string; activity: string;
   worker_ref: string; workers_present: string; notes: string; captured_at: string;
   lat?: string; lng?: string; geo_image?: string;
+  /** An outreach registration carries Form XXVII; a readiness record carries the LA-06 checklist. */
+  type?: "outreach" | "readiness"; aadhaar?: string; name?: string; phone?: string; village?: string; mandal?: string; family?: string; person_id?: string; application_id?: string; cash_receipt?: string; amount?: string;
+  permission_ref?: string; decision?: string; visit_date?: string; site_host?: string; trainer?: string; items?: string;
 };
 export type QueueState = "pending" | "synced" | "conflict" | "error";
 export type Queued = { id: string; owner: string; capturedAt: string; state: QueueState; ref?: string; error?: string; fields?: string[]; iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer };
@@ -53,8 +56,10 @@ export function setForcedOffline(value: boolean) {
 /** Sends everything waiting. Safe to call at any time: the server stores each record number once. */
 export async function sync(owner: string) {
   if (!isOnline()) return false;
+  let sent = 0;
   const run = async () => {
-    for (const item of await db.queue.where("owner").equals(owner).filter((q) => q.state === "pending").toArray()) {
+    // Oldest first, so of two entries for one person it is the later one that is held.
+    for (const item of (await db.queue.where("owner").equals(owner).filter((q) => q.state === "pending").toArray()).sort((a, b) => a.capturedAt.localeCompare(b.capturedAt))) {
       let response: Response;
       try {
         response = await fetch("/field/sync", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ owner, record: await open(item) }) });
@@ -63,14 +68,22 @@ export async function sync(owner: string) {
       }
       if (response.status === 401 || response.status >= 500) return; // try again later
       const answer = await response.json();
-      await db.queue.update(item.id, answer.error
-        ? { state: "error", error: answer.error, fields: answer.fields }
-        : { state: answer.status === "conflict" ? "conflict" : "synced", ref: answer.ref, error: undefined, fields: undefined });
+      if (answer.error) { await db.queue.update(item.id, { state: "error", error: answer.error, fields: answer.fields }); continue; }
+      const done = { state: answer.status === "conflict" ? "conflict" as const : "synced" as const, ref: answer.ref as string, error: undefined, fields: undefined };
+      // Once the server holds an outreach entry, the device no longer keeps the whole Aadhaar number.
+      const capture = await open(item);
+      // Once the server holds a registration, the device keeps only what identifies it: no Aadhaar, bank details or documents.
+      const kept = capture.type === "outreach" ? { id: capture.id, type: capture.type, kind: capture.kind, entry_mode: capture.entry_mode, worksite: capture.worksite, worksite_id: "", activity: "", worker_ref: "", workers_present: "", notes: "", captured_at: capture.captured_at,
+        name: capture.name, phone: capture.phone, village: capture.village, mandal: capture.mandal, cash_receipt: capture.cash_receipt, amount: capture.amount, family: String(JSON.parse(capture.family || "[]").length),
+        aadhaar: `XXXXXXXX${capture.aadhaar!.slice(-4)}`, person_id: answer.person_id, application_id: answer.application_id } as Capture : null;
+      await db.queue.update(item.id, kept ? { ...done, ...(await seal(kept)) } : done);
+      sent++;
     }
   };
   // One tab sends at a time.
   await (navigator.locks ? navigator.locks.request("ilac-sync", run) : run());
   window.dispatchEvent(new Event("ilac-queue"));
+  if (sent) window.dispatchEvent(new Event("ilac-sent"));
   return true;
 }
 

@@ -651,7 +651,7 @@
 @media (prefers-reduced-motion: reduce) { .notices a, .banners img, .videoPoster img, .portals a { transition: none; } }
 
 /* ---------------- hero: one picture at a time, crossfading ---------------- */
-.stage { position: relative; isolation: isolate; overflow: hidden; background: var(--color-primary-dark); min-height: 360px; display: flex; flex-direction: column; justify-content: center; }
+.stage { position: relative; isolation: isolate; overflow: hidden; background: var(--color-primary-dark); min-height: 436px; display: flex; flex-direction: column; justify-content: center; }
 .slides { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0; z-index: -2; }
 .slides li { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 1200ms ease-in-out; }
 .slides li[data-active="true"] { opacity: 1; }
@@ -669,8 +669,8 @@
 .dot[aria-current="true"]::before { background: var(--color-gold); transform: scale(1.35); }
 .dot:hover::before { background: #fff; }
 .dot:focus-visible { outline: 3px solid var(--color-gold); outline-offset: 0; border-radius: 50%; }
-@media (max-width: 1023px) { .stage { min-height: 430px; } .stageBody { padding: 40px 0 56px; } }
-@media (max-width: 700px) { .stage { min-height: 400px; } .stageBody { padding: 32px 0 52px; } .slides img { object-position: 50% 25%; } .board { display: block; } }
+@media (max-width: 1023px) { .stage { min-height: 506px; } .stageBody { padding: 40px 0 56px; } }
+@media (max-width: 700px) { .stage { min-height: 476px; } .stageBody { padding: 32px 0 52px; } .slides img { object-position: 50% 25%; } .board { display: block; } }
 @media (prefers-reduced-motion: reduce) { .slides li { transition: none; } .dot::before { transition: none; } }
 
 /* ---------------- news bar under the hero: notices scroll across ---------------- */

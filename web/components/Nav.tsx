@@ -3,12 +3,12 @@ import { ChevronDown, Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export type NavLinkItem = { href: string; label: string; icon: React.ReactNode };
+export type NavLinkItem = { href: string; label: string; icon: React.ReactNode; count?: number };
 export type NavEntry = NavLinkItem | { label: string; icon: React.ReactNode; items: NavLinkItem[] };
 
 export function Nav({ items, label, menu, children }: { items: NavEntry[]; label: string; menu: string; children: React.ReactNode }) {
   const path = usePathname();
-  const link = (i: NavLinkItem) => <li key={i.href}><Link href={i.href} aria-current={path === i.href ? "page" : undefined}>{i.icon}<span>{i.label}</span></Link></li>;
+  const link = (i: NavLinkItem) => <li key={i.href}><Link href={i.href} aria-current={path === i.href ? "page" : undefined}>{i.icon}<span>{i.label}</span>{!!i.count && <b className="nav-count">{i.count}</b>}</Link></li>;
   return (
     <aside className="side">
       {children}
