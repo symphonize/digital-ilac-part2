@@ -1,9 +1,11 @@
 // S16 worksite registry, S17 field capture, S18 sync and reconciliation.
-import { getMessages } from "next-intl/server";
+import { getLocale, getMessages } from "next-intl/server";
 import { ActionForm } from "@/components/ActionForm";
 import { DeviceQueue, FieldCapture, type FieldText, type ServerRecord } from "@/components/Field";
 import { read } from "@/lib/api";
 import { slugFor } from "@/lib/pages";
+import { bocwLabels } from "./bocw";
+import type { Readiness } from "./readiness";
 import type { ConfigVersion, FieldRecord, ScreenProps, Worksite } from "./types";
 import { Chip, Field, Select, words } from "./ui";
 
@@ -41,82 +43,20 @@ export async function Worksites({ query, user }: ScreenProps) {
         </div>
         <button className="btn btn-main">{t("addSite")}</button>
       </ActionForm>}
-      {readiness.enabled && sites.length > 0 && <ReadinessChecklist sites={sites} rows={readiness.rows} />}
-    </>
-  );
-}
-
-type Readiness = { enabled: boolean; rows: { id: string; ref: string; worksite_id: string; worksite: string; employer: string; permission_ref: string; visit_date: string; decision: string; recheck_date: string | null; by_name: string | null; restriction: string | null }[] };
-
-/** LA-06 Worksite Permission and Readiness Checklist. The Administrator switches it on or off in the rules. */
-async function ReadinessChecklist({ sites, rows }: { sites: Worksite[]; rows: Readiness["rows"] }) {
-  const { f, t, date } = await words();
-  const today = new Date().toISOString().slice(0, 10);
-  const status = ["met", "not_met", "not_applicable"].map((k) => [k, t(`rd_${k}`)] as [string, string]);
-  return (
-    <>
-      <h2>{t("rdTitle")}</h2>
-      <p className="muted">{t("rdHelp")}</p>
-      {rows.length > 0 && (
-        <ul className="panel rows">
-          {rows.slice(0, 8).map((r) => (
-            <li key={r.id}>
-              <span className="mono">{r.ref}</span><span><strong>{r.worksite}</strong> · {r.employer}</span>
-              <span>{date(r.visit_date)}</span><Chip value={r.decision === "ready" ? "verified" : r.decision === "not_ready" ? "rejected" : "review"} label={t(`rd_${r.decision}`)} />
-              <span className="muted">{r.restriction ?? ""}{r.recheck_date ? ` ${t("rdRecheck")}: ${date(r.recheck_date)}` : ""}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <ActionForm action="add_readiness_check" className="panel" reset>
-        <div className="form-grid">
-          <Select name="worksite_id" label={t("siteName")} required blank options={sites.map((s) => [s.id, `${s.employer} · ${s.name}`])} />
-          <Field name="permission_ref" label={t("rdPermission")} required minLength={2} maxLength={80} />
-          <Field name="valid_until" label={t("rdValidUntil")} type="date" />
-          <Field name="visit_date" label={t("rdVisitDate")} type="date" required defaultValue={today} />
-          <Field name="activity_category" label={t("rdCategory")} maxLength={120} />
-          <Field name="site_host" label={t("rdHost")} required minLength={2} maxLength={120} />
-          <Field name="trainer" label={t("rdTrainer")} required minLength={2} maxLength={120} />
-          <Field name="officer" label={t("rdOfficer")} required minLength={2} maxLength={120} />
-          <Field name="permitted_activity" label={t("rdPermitted")} maxLength={300} wide />
-          <Field name="capacity" label={t("rdCapacity")} type="number" min={0} max={5000} />
-        </div>
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>#</th><th>{t("rdParticulars")}</th><th>{f("status")}</th><th>{t("rdObservation")}</th><th>{t("rdAction")}</th><th>{t("rdPerson")}</th></tr></thead>
-            <tbody>
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <tr key={n}>
-                  <td>{n}</td><td>{t(`rdItem${n}`)}</td>
-                  <td><select name={`status_${n}`} className="input" required aria-label={t(`rdItem${n}`)} defaultValue=""><option value="" disabled>—</option>{status.map(([k, x]) => <option key={k} value={k}>{x}</option>)}</select></td>
-                  <td><input name={`observation_${n}`} className="input" maxLength={300} aria-label={t("rdObservation")} /></td>
-                  <td><input name={`action_${n}`} className="input" maxLength={300} aria-label={t("rdAction")} /></td>
-                  <td><input name={`person_${n}`} className="input" maxLength={120} aria-label={t("rdPerson")} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="form-grid">
-          <Field name="deficiencies" label={t("rdDeficiencies")} maxLength={500} wide />
-          <Select name="decision" label={t("rdDecision")} required blank options={["ready", "ready_with_restriction", "not_ready"].map((k) => [k, t(`rd_${k}`)])} />
-          <Field name="restriction" label={t("rdRestriction")} maxLength={300} />
-          <Field name="recheck_date" label={t("rdRecheck")} type="date" />
-        </div>
-        <p className="muted">{t("rdNote")}</p>
-        <button className="btn btn-main">{t("rdSave")}</button>
-      </ActionForm>
     </>
   );
 }
 
 export async function Capture({ user }: ScreenProps) {
-  const [sites, versions, text] = await Promise.all([read<Worksite[]>("list_worksites"), read<ConfigVersion[]>("list_config"), fieldText()]);
+  const [sites, versions, text, readiness, labels, messages, locale] = await Promise.all([read<Worksite[]>("list_worksites"), read<ConfigVersion[]>("list_config"), fieldText(), read<Readiness>("list_readiness"), bocwLabels(), getMessages(), getLocale()]);
+  const intake = versions.find((c) => c.key === "intake" && c.status === "active");
+  const extra = (intake?.value.extra ?? []).map((e) => ({ name: `extra_${e.key}`, label: locale === "te" ? e.label_te : e.label_en, required: e.required }));
   const rule = versions.find((c) => c.key === "field" && c.status === "active")!;
   if (!sites.length) return <p className="panel"><a href={`/${slugFor("S16")}`}>{text.addSiteFirst}</a></p>;
   return (
     <FieldCapture owner={user.role} t={text} version={rule.version} required={rule.value.required} link={`/${slugFor("S18")}`}
-      outreach={`/${slugFor("S44")}`}
+      registration={{ labels, extra, pages: { record: slugFor("S13"), application: slugFor("S45"), correct: slugFor("S44"), renew: slugFor("S46") } }}
+      readiness={{ labels: (messages as unknown as { readiness: Record<string, string> }).readiness, enabled: readiness.enabled }}
       sites={sites.map((s) => ({ id: s.id, name: s.name, employer: s.employer, address: s.address, text: `${s.employer} · ${s.name} · ${s.ref}` }))} />
   );
 }
@@ -142,7 +82,7 @@ export async function SyncScreen({ user, query }: ScreenProps) {
   };
   return (
     <>
-      {!supervisor && <DeviceQueue owner={user.role} t={text} server={records as ServerRecord[]} captureLink={`/${slugFor("S17")}`} />}
+      {!supervisor && <DeviceQueue owner={user.role} t={text} server={records as ServerRecord[]} captureLink={`/${slugFor("S17")}`} pages={{ form: `/${slugFor("S45")}`, duplicates: `/${slugFor("S14")}` }} />}
       {(supervisor || conflicts.length > 0) && <h2>{t("conflicts")}</h2>}
       {supervisor && conflicts.length === 0 && <p className="panel">{t("noConflicts")}</p>}
       <ul className="stack">

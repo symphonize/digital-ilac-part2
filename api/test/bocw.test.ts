@@ -77,17 +77,17 @@ test("renewal opens only after expiry, costs ₹12 a year and runs to 31 March o
 });
 
 test("legacy registration keeps the old number; removal needs remarks; the public check needs number and mobile", async () => {
-  const made = await call(ALO, "submit_bocw", form({ kind: "legacy", name: "Chinta Rao", phone: "9876500022", old_reg_id: "ALOKKLU/2021/02095", old_reg_date: "2021-03-01", old_valid_until: "2025-03-31", file_old_card: pdf, years: "" }));
+  const made = await call(ALO, "submit_bocw", form({ kind: "legacy", name: "Chinta Rao", aadhaar: "555566667777", phone: "9876500022", old_reg_id: "ALOKKLU/2021/02095", old_reg_date: "2021-03-01", old_valid_until: "2025-03-31", file_old_card: pdf, years: "" }));
   await call(SUP, "decide_bocw", { application_id: made.id, decision: "approved" });
   const got = await call(ALO, "get_bocw", { id: made.id });
   assert.deepEqual([got.reg_no, got.amount, got.payments.length], ["ALOKKLU/2021/02095", 0, 0]);
   assert.equal((await call<any[]>(ALO, "find_bocw_workers", { list: "due" })).length, 1);
   // Check Worker Status: the manual's three searches and its nine particulars.
   const seen = await call(null, "check_bocw_status", { by: "registration", value: "ALOKKLU/2021/02095" });
-  assert.deepEqual(Object.keys(seen).sort(), ["aadhaar", "district", "father", "name", "office", "reg_date", "reg_no", "trade", "valid_until"]);
-  assert.deepEqual([seen.name, seen.father, seen.aadhaar], ["Chinta Rao", "Kota Rao", "XXXXXXXX2490"]);
+  assert.deepEqual(Object.keys(seen).sort(), ["aadhaar", "district", "father", "name", "office", "reg_date", "reg_no", "status", "trade", "valid_until"]);
+  assert.deepEqual([seen.name, seen.father, seen.aadhaar], ["Chinta Rao", "Kota Rao", "XXXXXXXX7777"]);
   assert.equal((await call(null, "check_bocw_status", { by: "mobile", value: "9876500022" })).reg_no, "ALOKKLU/2021/02095");
-  assert.ok(await call(null, "check_bocw_status", { by: "aadhaar", value: "367757522490" }));
+  assert.ok(await call(null, "check_bocw_status", { by: "aadhaar", value: "555566667777" }));
   assert.equal(await call(null, "check_bocw_status", { by: "aadhaar", value: "999999999999" }), null);
   assert.equal(await call(null, "check_bocw_status", { by: "mobile", value: "9000000000" }), null);
   await no(call(null, "submit_bocw", form()), /permission denied/);

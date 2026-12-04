@@ -7,7 +7,8 @@ import { read } from "@/lib/api";
 import type { FullApplication, Member } from "@/lib/bocw-form";
 import { slugFor } from "@/lib/pages";
 import { bocwLabels } from "./bocw";
-import type { Record360 } from "./types";
+import { Compare } from "./registration";
+import type { DuplicateCase, DuplicateNotes, Record360 } from "./types";
 import { words } from "./ui";
 
 /** What can be checked from the record itself, so the supervisor sees at a glance what needs a closer look. */
@@ -24,6 +25,7 @@ export async function ReviewChecks({ a }: { a: FullApplication }) {
     [a.kind === "legacy" || a.payments.length > 0, l.checkFee, a.payments[0] ? `₹${a.payments[0].amount}` : l.noPayment],
     [duplicates === 0, l.checkDuplicate, duplicates ? l.checkDuplicateOpen : l.checkDuplicateNone],
   ];
+  const alike = duplicates ? await Promise.all([read<DuplicateCase[]>("list_duplicates"), read<DuplicateNotes>("list_duplicate_notes"), words()]) : null;
   return (
     <section className="panel checks-panel">
       <h2>{l.checksTitle}</h2>
@@ -34,6 +36,12 @@ export async function ReviewChecks({ a }: { a: FullApplication }) {
           </li>
         ))}
       </ul>
+      {alike?.[0].filter((c) => c.new.id === a.person_id && c.status === "open").map((c) => (
+        <div key={c.id}>
+          <Compare a={c.new} b={c.existing} />
+          {alike[1].reasons[String(c.id)] && <p className="notice">{alike[2].t("officerReason")} {alike[1].reasons[String(c.id)]}</p>}
+        </div>
+      ))}
       {duplicates > 0 && <p><Link className="btn btn-small" href={`/${slugFor("S14")}`}>{l.openDuplicateReview}</Link></p>}
     </section>
   );

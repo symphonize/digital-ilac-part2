@@ -1,14 +1,18 @@
 // S12 household, S13 profile and development plan, S39 the worker's own profile.
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/ActionForm";
+import { MemberPapers } from "@/components/MemberPapers";
+import { Reveal } from "@/components/Reveal";
+import { StudyFields } from "@/components/StudyFields";
 import { ACCOUNTS } from "@/lib/accounts";
 import { read } from "@/lib/api";
 import { slugFor } from "@/lib/pages";
 import { canOpen } from "@/lib/roles";
 import type { ConfigVersion, HouseholdExtra, Payment, PersonRow, Record360, ScreenProps } from "./types";
 import { Documents } from "./documents";
+import { documentLinks } from "./documents-on-file";
 import { Baseline, Bocw } from "./registry-extra";
 import { Finder } from "./finder";
 import { Chip, Field, Select, words } from "./ui";
@@ -77,14 +81,52 @@ export async function Members({ record }: { record: Record360 }) {
   return (
     <div className="table-wrap">
       <table>
-        <thead><tr>{["ref", "name", "relation", "dob", "education", "occupation", "needs"].map((k) => <th key={k}>{f(k)}</th>)}</tr></thead>
+        <thead><tr>{["ref", "name", "relation", "dob", "education", "study_institution", "occupation", "needs"].map((k) => <th key={k}>{f(k)}</th>)}</tr></thead>
         <tbody>
           {record.members.map((m) => (
-            <tr key={m.id}><td>{m.ref}</td><td>{m.name}</td><td>{v(m.relation)}</td><td>{date(m.dob)}</td><td>{m.education ?? "—"}</td><td>{m.occupation ?? "—"}</td><td>{m.needs ?? "—"}</td></tr>
+            <tr key={m.id}><td>{m.ref}</td><td>{m.name}</td><td>{v(m.relation)}</td><td>{date(m.dob)}</td><td>{m.education ?? "—"}</td><td>{m.study?.study_institution ?? "—"}{m.study?.study_place && <><br /><span className="muted">{m.study.study_place}</span></>}</td><td>{m.occupation ?? "—"}</td><td>{m.needs ?? "—"}</td></tr>
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+const PAPERS = ["aadhaar", "age_proof", "education", "relationship"];
+
+async function studyLabels() {
+  const [messages, { f, t }] = await Promise.all([getMessages(), words()]);
+  const study = (messages as unknown as { study: Record<string, string> }).study;
+  return { ...study, education: f("education"), educationHint: t("educationHint"), educationOther: t("educationOther") };
+}
+
+async function Papers({ member, filed = [] }: { member?: string; filed?: string[] }) {
+  const [{ v, t }, b] = await Promise.all([words(), getTranslations("bocw")]);
+  const english = (await import("@/messages/en.json")).default.values as Record<string, string>;
+  return <MemberPapers member={member} papers={PAPERS.map((k) => ({ kind: k, label: v(`cdoc_${k}`), title: english[`cdoc_${k}`], filed: filed.includes(`counselling-${k}`) }))}
+    labels={{ title: t("memberDocuments"), uploaded: b("uploaded"), notUploaded: b("notUploaded"), upload: b("upload"), choose: b("chooseFile"), failed: t("proofTooLarge") }} />;
+}
+
+/** One family member: what is on file, and the details and documents the officer may add. */
+async function MemberCard({ m, labels }: { m: Record360["members"][number]; labels: Record<string, string> }) {
+  const [files, { f, v, t }] = await Promise.all([documentLinks(m.id), words()]);
+  return (
+    <li className="panel">
+      <div className="card-head"><h3>{m.name} <span className="muted mono">{m.ref}</span></h3><span className="muted">{v(m.relation)}{m.education && ` · ${m.education}`}{m.study?.study_institution && ` · ${m.study.study_institution}`}</span></div>
+      <p className="doc-chips">{files.length ? files.map((x) => <span key={x.key} className="chip chip-ok">{x.label} · {t("proofUploaded")}</span>) : <span className="muted">{t("noMemberDocuments")}</span>}</p>
+      <Reveal label={t("memberEdit")}>
+        <ActionForm action="update_member" key={`${m.id}-${files.length}-${m.education}-${m.study?.study_institution}`}>
+          <input type="hidden" name="member_id" value={m.id} />
+          <StudyFields id={m.id} education={m.education} study={m.study} labels={labels} />
+          <div className="form-grid">
+            <Field name="occupation" id={`oc-${m.id}`} label={f("occupation")} maxLength={80} defaultValue={m.occupation ?? ""} />
+            <Field name="needs" id={`nd-${m.id}`} label={f("needs")} maxLength={300} defaultValue={m.needs ?? ""} />
+          </div>
+          <Papers member={m.name} filed={files.map((x) => x.key)} />
+          <button className="btn btn-main">{t("saveMember")}</button>
+        </ActionForm>
+      </Reveal>
+    </li>
   );
 }
 
@@ -93,6 +135,7 @@ export async function Household({ user, query }: ScreenProps) {
   if (!record) return picker;
   const [{ f, v, t }, extra] = await Promise.all([words(), read<HouseholdExtra>("get_household", { id: record.person.id })]);
   const desk = record.person.status !== "linked" && isDesk(user.role);
+  const labels = await studyLabels();
   const opts = (...keys: string[]) => keys.map((k) => [k, v(k)] as [string, string]);
   return (
     <>
@@ -101,8 +144,9 @@ export async function Household({ user, query }: ScreenProps) {
       <Baseline record={record} extra={extra} edit={desk} />
       <h2>{t("familyMembers")}</h2>
       <Members record={record} />
+      {desk && record.members.length > 0 && <ul className="stack">{record.members.map((m) => <MemberCard key={m.id} m={m} labels={labels} />)}</ul>}
       {record.person.status !== "linked" && (
-        <ActionForm action="add_member" className="panel" reset>
+        <ActionForm action="add_member" className="panel" reset key={`new-${record.members.length}`}>
           <h2>{t("addMember")}</h2>
           <input type="hidden" name="person_id" value={record.person.id} />
           <div className="form-grid">
@@ -110,10 +154,11 @@ export async function Household({ user, query }: ScreenProps) {
             <Select name="relation" label={f("relation")} required blank options={opts("spouse", "son", "daughter", "parent", "sibling", "other")} />
             <Field name="dob" label={f("dob")} type="date" min="1900-01-02" max={new Date().toISOString().slice(0, 10)} />
             <Select name="gender" label={f("gender")} blank options={opts("female", "male", "other")} />
-            <Field name="education" label={f("education")} maxLength={120} />
             <Field name="occupation" label={f("occupation")} maxLength={80} />
             <Field name="needs" label={f("needs")} maxLength={300} wide />
           </div>
+          <StudyFields id="new" labels={labels} />
+          {desk && <Papers />}
           <button className="btn btn-main">{t("addMember")}</button>
         </ActionForm>
       )}

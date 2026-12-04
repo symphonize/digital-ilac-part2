@@ -13,6 +13,6 @@ export async function POST(request: Request) {
   if (!body?.record || typeof body.record !== "object") return Response.json({ error: "invalid_value" }, { status: 400 });
   // A queue is sent only by the account that captured it.
   if (body.owner !== (await requireUser()).role) return Response.json({ error: "sign_in_required" }, { status: 401 });
-  const result = await call<{ ref: string; status: string }>("submit_field_record", body.record);
+  const result = await call<{ ref: string; status: string; person_id?: string }>(body.record.type === "outreach" ? "submit_outreach" : body.record.type === "readiness" ? "add_readiness_check" : "submit_field_record", body.record);
   return "error" in result ? Response.json(result, { status: 422 }) : Response.json(result.data);
 }

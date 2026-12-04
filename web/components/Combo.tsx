@@ -4,20 +4,20 @@ import { useId, useState } from "react";
 
 export type ComboOption = { value: string; note?: string; search: string };
 
-export function Combo({ label, value, options, onText, onPick, placeholder, none, name }: {
-  label: string; value: string; options: ComboOption[]; onText: (text: string) => void; onPick: (o: ComboOption) => void; placeholder: string; none: string; name: string;
+export function Combo({ label, value, options, onText, onPick, placeholder, none, name, optional }: {
+  label: string; value: string; options: ComboOption[]; onText: (text: string) => void; onPick: (o: ComboOption) => void; placeholder: string; none: string; name: string; optional?: boolean;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState(false);
   const [at, setAt] = useState(0);
   const needle = typed ? value.trim().toLowerCase() : "";
-  const shown = options.filter((o) => o.search.toLowerCase().includes(needle)).slice(0, 30);
+  const shown = options.filter((o) => o.search.toLowerCase().includes(needle)).slice(0, 60);
   const pick = (o: ComboOption) => { onPick(o); setOpen(false); setTyped(false); };
   return (
     <div className="field combo">
-      <label htmlFor={id}>{label} *</label>
-      <input id={id} name={name} className="input" required value={value} placeholder={placeholder} autoComplete="off" maxLength={150}
+      <label htmlFor={id}>{label}{!optional && " *"}</label>
+      <input id={id} name={name} className="input" required={!optional} value={value} placeholder={placeholder} autoComplete="off" maxLength={150}
         role="combobox" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list"
         onFocus={() => setOpen(true)} onBlur={() => { setOpen(false); setTyped(false); }}
         onChange={(e) => { onText(e.target.value); setOpen(true); setTyped(true); setAt(0); }}

@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { submit } from "@/app/(app)/actions";
 import { Combo } from "./Combo";
+import { BocwForm } from "./BocwForm";
+import { type ReadinessSite, ReadinessForm } from "./ReadinessForm";
+import { BUILDINGS, buildingFor, drawLocation } from "@/lib/site-picture";
+import type { DuplicatePages } from "@/lib/duplicate";
 import { type Capture, enqueue, isForcedOffline, isOnline, open, queue, type Queued, remove, retry, setForcedOffline, sync } from "@/lib/offline";
 
 export type FieldText = Record<string, string>;
@@ -73,44 +77,18 @@ function Connection({ online, ready, t }: { online: boolean; ready: boolean; t: 
   );
 }
 
-/** Construction site photographs held with the application (credits in public/sites), for when no photograph is taken at the site. */
-const BUILDINGS = [
-  { src: "/sites/site-1.jpg", credit: "Photo: iMahesh, CC BY-SA 4.0, Wikimedia Commons" },
-  { src: "/sites/site-2.jpg", credit: "Photo: IM3847, CC BY-SA 4.0, Wikimedia Commons" },
-  { src: "/sites/site-3.jpg", credit: "Photo: iMahesh, CC BY-SA 4.0, Wikimedia Commons" },
-  { src: "/sites/site-4.jpg", credit: "Photo: iMahesh, CC BY-SA 4.0, Wikimedia Commons" },
-  { src: "/sites/site-5.jpg", credit: "Photo: iMahesh, CC BY-SA 4.0, Wikimedia Commons" },
-];
-const buildingFor = (text: string) => BUILDINGS[[...text].reduce((n, c) => n + c.charCodeAt(0), 0) % BUILDINGS.length];
+export type Outreach = { labels: Record<string, string>; pages: DuplicatePages; extra: { name: string; label: string; required: boolean }[] };
 
-const loadImage = (src: string) => new Promise<HTMLImageElement>((done, fail) => { const img = new Image(); img.onload = () => done(img); img.onerror = fail; img.src = src; });
-
-/** The building picture with the worksite, the time and the coordinates stamped on it. */
-async function drawLocation(site: { name: string; employer: string; address: string }, source: string, caption: string, lat: string, lng: string, when: Date) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 640; canvas.height = 400;
-  const c = canvas.getContext("2d")!;
-  const img = await loadImage(source);
-  const scale = Math.max(640 / img.width, 400 / img.height);
-  c.drawImage(img, (640 - img.width * scale) / 2, (400 - img.height * scale) / 2, img.width * scale, img.height * scale);
-  c.fillStyle = "rgba(10,31,58,.82)"; c.fillRect(0, 270, 640, 130);
-  c.fillStyle = "#fff"; c.font = "bold 22px sans-serif"; c.fillText(site.name.slice(0, 44), 18, 300);
-  c.font = "15px sans-serif";
-  c.fillText(site.employer.slice(0, 64), 18, 324);
-  c.fillText(site.address.slice(0, 74), 18, 346);
-  c.fillText(`${lat ? `${lat}, ${lng}` : "—"} · ${when.toLocaleString()}`, 18, 368);
-  c.font = "13px sans-serif"; c.fillStyle = "#f3c33b"; c.fillText(caption, 18, 390);
-  return canvas.toDataURL("image/jpeg", 0.7);
-}
-
-export function FieldCapture({ owner, sites, required, version, t, link, outreach }: {
+export function FieldCapture({ owner, sites, required, version, t, link, registration, readiness }: {
   owner: string; sites: { id: string; text: string; name: string; employer: string; address: string }[]; required: string[]; version: number;
-  t: FieldText; link: string; outreach: string;
+  t: FieldText; link: string; registration: Outreach; readiness: { labels: Record<string, string>; enabled: boolean };
 }) {
   const { online, ready } = useOffline(owner);
   const { items, refresh } = useQueue(owner);
   const [saved, setSaved] = useState("");
-  const [purpose, setPurpose] = useState<"capture" | "outreach">("capture");
+  const [purpose, setPurpose] = useState<"capture" | "outreach" | "readiness">("capture");
+  const [round, setRound] = useState(0); // a saved registration starts a clean form
+  const [kept, setKept] = useState("");
   const only = sites.length === 1 ? sites[0] : null;
   const [builder, setBuilder] = useState(only?.employer ?? "");
   const [worksite, setWorksite] = useState(only?.name ?? "");
@@ -195,9 +173,23 @@ export function FieldCapture({ owner, sites, required, version, t, link, outreac
         <legend>{t.purpose}</legend>
         <label><input type="radio" name="purpose" checked={purpose === "capture"} onChange={() => setPurpose("capture")} /> {t.purposeCapture}</label>
         <label><input type="radio" name="purpose" checked={purpose === "outreach"} onChange={() => setPurpose("outreach")} /> {t.purposeOutreach}</label>
+        {readiness.enabled && <label><input type="radio" name="purpose" checked={purpose === "readiness"} onChange={() => setPurpose("readiness")} /> {readiness.labels.title}</label>}
       </fieldset>
       {purpose === "outreach" ? (
-        <p className="panel"><span className="muted">{t.outreachHelp}</span><br /><a className="btn btn-main" href={outreach}>{t.outreachOpen}</a></p>
+        <>
+          <p className="muted">{t.outreachHelp}</p>
+          {kept && <p className="notice notice-ok" role="status">{kept}</p>}
+          <BocwForm key={round} labels={registration.labels} pages={registration.pages} extra={registration.extra} kind="new" initial={{}} family={[]} offline={async (record) => {
+            const capture = { ...record, id: crypto.randomUUID(), type: "outreach", kind: "outreach", entry_mode: "device", worksite: record.name, worksite_id: "", activity: "", worker_ref: "", workers_present: "", notes: "",
+              captured_at: new Date().toISOString(), amount: String(50 + 12 * Number(record.years)) } as unknown as Capture;
+            await enqueue(owner, capture);
+            await refresh();
+            setKept(isOnline() ? t.outreachSending : t.outreachSaved); setRound((n) => n + 1); window.scrollTo({ top: 0 });
+            void sync(owner);
+          }} />
+        </>
+      ) : purpose === "readiness" ? (
+        <ReadinessForm owner={owner} sites={sites as ReadinessSite[]} t={readiness.labels} saved={refresh} />
       ) : (
       <form onSubmit={save} className="panel">
         <p className="muted">{t.rule.replace("{version}", String(version))}</p>
@@ -269,7 +261,7 @@ export function FieldCapture({ owner, sites, required, version, t, link, outreac
   );
 }
 
-export function DeviceQueue({ owner, server, t, captureLink }: { owner: string; server: ServerRecord[]; t: FieldText; captureLink: string }) {
+export function DeviceQueue({ owner, server, t, captureLink, pages }: { owner: string; server: ServerRecord[]; t: FieldText; captureLink: string; pages: { form: string; duplicates: string } }) {
   const { online, ready } = useOffline(owner);
   const { items, refresh } = useQueue(owner);
   const [records, setRecords] = useState(server);
@@ -303,6 +295,29 @@ export function DeviceQueue({ owner, server, t, captureLink }: { owner: string; 
       <ul className="stack">
         {items.map((i) => {
           const stored = records.find((r) => r.id === i.id);
+          const c = i.capture;
+          if (c.type) {
+            const outreach = c.type === "outreach";
+            const rows: [string, string | undefined][] = outreach
+              ? [[t.name_mobile, c.phone], [t.name_aadhaar, `XXXXXXXX${c.aadhaar?.slice(-4)}`], [t.name_village, [c.village, c.mandal].join(", ")], [t.cashRow, `₹${c.amount} · ${c.cash_receipt}`], [t.capturedAt, new Date(c.captured_at).toLocaleString()]]
+              : [[t.permission, c.permission_ref], [t.visitDate, c.visit_date], [t.hostTrainer, `${c.site_host} · ${c.trainer}`], [t.capturedAt, new Date(c.captured_at).toLocaleString()]];
+            return (
+              <li key={i.id} className="panel queued">
+                <div className="case-head">
+                  <strong>{outreach ? c.name : c.worksite}</strong><span>{outreach ? t.purposeOutreach : t.purposeReadiness}</span>
+                  <span className={`chip chip-${{ pending: "warn", synced: "ok", conflict: "bad", error: "bad" }[i.state]}`}>{i.state === "conflict" ? t.possibleDuplicate : t[i.state]}</span>
+                  {i.ref && <span className="mono">{i.ref}</span>}
+                </div>
+                {i.error && <p className="notice notice-error" role="alert">{t[`error_${i.error}`] ?? t.error_invalid_value} {i.fields?.map((x) => t[`name_${x}`] ?? x).join(", ")}</p>}
+                <dl className="kv">{rows.map(([label, x]) => <div key={label}><dt>{label}</dt><dd>{x}</dd></div>)}</dl>
+                <div className="buttons">
+                  {i.state === "conflict" && <a className="btn btn-main" href={pages.duplicates}>{t.openDuplicates}</a>}
+                  {outreach && c.application_id && <a className="btn" href={`${pages.form}?id=${c.application_id}`}>{t.openApplication}</a>}
+                  {i.state === "error" && <><button type="button" className="btn btn-small" onClick={() => void retry(i.id).then(() => sync(owner))}>{t.retry}</button><button type="button" className="btn btn-small" onClick={() => { if (confirm(t.confirmRemove)) void remove(i.id).then(refresh); }}>{t.remove}</button></>}
+                </div>
+              </li>
+            );
+          }
           return (
             <li key={i.id} className="panel queued">
               <div className="case-head">

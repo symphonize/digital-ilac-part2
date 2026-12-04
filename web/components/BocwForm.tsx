@@ -1,11 +1,14 @@
 "use client";
 // Form XXVII, as the Labour Department's portal takes it: enter, upload, preview, pay, submit to the Assistant Labour Officer.
 import { Briefcase, CheckCircle2, FileUp, History, Landmark, MapPin, Plus, Tag, Trash2, Upload, User, Users } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
+import { checkAadhaar } from "@/app/(app)/aadhaar";
 import { CHOICES, choiceText, fee, fieldText, type Member, yearsFor } from "@/lib/bocw-form";
+import type { DuplicateCheck, DuplicatePages } from "@/lib/duplicate";
 import { type FileKind, readyFile } from "@/lib/ready-files";
 import { READY_WORKERS } from "@/lib/ready-workers";
 import { fileData } from "@/lib/scan";
+import { AadhaarResult } from "./AadhaarResult";
 import { Progress, Sheet, type SheetSection } from "./BocwParts";
 import { useFormMessages } from "./Messages";
 import { PayFlow } from "./PayFlow";
@@ -17,6 +20,9 @@ type Props = {
   kind: "new" | "legacy";
   applicationId?: string;
   personId?: string;
+  pages: DuplicatePages;
+  /** Filled at the doorstep: the form and the cash receipt wait on the device and are sent when a connection returns. */
+  offline?: (record: Values) => Promise<void>;
   initial: Values;
   family: Member[];
   /** Fields the Administrator added to registration. */
@@ -46,7 +52,7 @@ export function BocwForm(props: Props) {
   );
 }
 
-function Application({ labels: l, kind, applicationId, personId, initial, family: given, extra = [] }: Props) {
+function Application({ labels: l, kind, applicationId, personId, pages, offline, initial, family: given, extra = [] }: Props) {
   const { fields: f, errors } = useFormMessages();
   const form = useRef<HTMLFormElement>(null);
   const [step, setStep] = useState<"edit" | "preview" | "pay">("edit");
@@ -64,11 +70,32 @@ function Application({ labels: l, kind, applicationId, personId, initial, family
   const payable = kind === "new" && !resubmit;
   const allowed = yearsFor(dob);
   const chosenYears = allowed.includes(Number(years)) ? years : String(allowed[0] ?? 1);
+  // A new application opens only after the register has been searched. A returned one was searched when it was first made.
+  const [check, setCheck] = useState<DuplicateCheck | null>(null);
+  const [passed, setPassed] = useState({ ids: "", reason: "" });
+  const [checking, startCheck] = useTransition();
+  const [entered, setEntered] = useState({ name: "", dob: "", phone: "", village: "" });
   const common: FileKind[] = ["photo", "signature", "declaration"];
   const kinds: FileKind[] = kind === "legacy" ? [...common, "old_card"] : common;
 
   const member = (i: number, patch: Partial<Member>) => setFamily((list) => list.map((m, n) => (n === i ? { ...m, ...patch } : m)));
   const value = (name: string) => String(new FormData(form.current!).get(name) ?? "");
+
+  const ids = (c: DuplicateCheck) => (c.result === "possible" ? c.found.map((m) => m.person_id).join() : "");
+  const ownRecord = check?.result === "registered" && check.found.person_id === personId && !check.found.application_id;
+  const open = !!offline || resubmit || (!!check && (check.result === "none" || ownRecord || (check.result === "possible" && passed.ids === ids(check))));
+
+  async function search(): Promise<DuplicateCheck | null> {
+    const now = { name: value("name"), dob: value("dob"), phone: value("phone"), village: value("village") };
+    const result = await checkAadhaar({ aadhaar: value("aadhaar"), name: now.name, phone: now.phone, dob: now.dob });
+    if ("error" in result) { setError(errors[result.error] ?? errors.invalid_value); return null; }
+    setError(""); setEntered(now); setCheck(result.data);
+    return result.data;
+  }
+  const runCheck = () => {
+    if (!/^[0-9]{12}$/.test(value("aadhaar"))) { setError(l.aadhaarHint); return; }
+    startCheck(async () => { await search(); });
+  };
 
   const text = (name: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, optional = false) => (
     <div className="field">
@@ -89,14 +116,17 @@ function Application({ labels: l, kind, applicationId, personId, initial, family
   async function chosen(k: FileKind, file: File | undefined) {
     if (!file) return;
     setError("");
-    const data = k === "declaration" && file.type !== "application/pdf" ? null : await fileData(file);
-    if (!data) { setError(k === "declaration" ? errors.invalid_file : errors.file_too_large); return; }
+    // At the doorstep the signed declaration is photographed; at the desk it is a PDF.
+    const data = k === "declaration" && !offline && file.type !== "application/pdf" ? null : await fileData(file);
+    if (!data) { setError(k === "declaration" && !offline ? errors.invalid_file : errors.file_too_large); return; }
     setFiles((all) => ({ ...all, [k]: { data, name: file.name } }));
   }
 
   const day = (v: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(new Date(v));
 
-  function preview() {
+  const [receipt, setReceipt] = useState("");
+  const [taken, setTaken] = useState(false);
+  async function preview() {
     const share = family.filter((m) => m.nominee === "yes").reduce((sum, m) => sum + Number(m.share || 0), 0);
     if (share !== 100) { setError(errors.nominee_share); return; }
     if (!resubmit) {
@@ -125,6 +155,12 @@ function Application({ labels: l, kind, applicationId, personId, initial, family
       ...(extra.length ? [{ title: l.extraTitle, items: extra.map((e) => [e.label, value(e.name) || "—"] as [string, string]) }] : []),
       ...(kind === "legacy" ? [block(l.legacyTitle, ["old_reg_id", "old_reg_date", "old_valid_until"])] : []),
     ];
+    if (!resubmit && !offline) {
+      // Searched again now that the name, date of birth and mobile are filled in.
+      const found = await search();
+      const mine = found?.result === "registered" && found.found.person_id === personId && !found.found.application_id;
+      if (!found || !(found.result === "none" || mine || (found.result === "possible" && passed.ids === ids(found)))) { document.getElementById("s-check")?.scrollIntoView(); return; }
+    }
     setPayer(value("name"));
     setError(""); setSummary(rows); setStep("preview");
     window.scrollTo({ top: 0 });
@@ -137,6 +173,12 @@ function Application({ labels: l, kind, applicationId, personId, initial, family
     if (mode) { data.set("payment_mode", mode); data.set("years", chosenYears); }
     data.set("family", JSON.stringify(family.map((m) => ({ ...m, share: m.nominee === "yes" ? String(m.share ?? "") : "" }))));
     for (const k of kinds) if (files[k]) { data.set(`file_${k}`, files[k]!.data); data.set(`name_${k}`, files[k]!.name); }
+    if (offline) {
+      data.delete("_action");
+      data.set("cash_receipt", receipt.trim()); data.set("years", chosenYears); data.set("declaration_accepted", "true"); data.delete("payment_mode");
+      void offline(Object.fromEntries([...data].filter((e): e is [string, string] => typeof e[1] === "string"))).catch(() => setError(errors.server_error));
+      return;
+    }
     deliver(data);
   }
 
@@ -152,7 +194,7 @@ function Application({ labels: l, kind, applicationId, personId, initial, family
         </button>
         <label className="link-button upload-pick">
           {l.chooseFile}
-          <input type="file" className="sr-only" aria-label={f[`file_${k}`]} accept={k === "declaration" ? "application/pdf" : k === "old_card" ? "image/jpeg,image/png,application/pdf" : "image/jpeg,image/png"}
+          <input type="file" className="sr-only" aria-label={f[`file_${k}`]} accept={k === "old_card" || (k === "declaration" && offline) ? "image/jpeg,image/png,application/pdf" : k === "declaration" ? "application/pdf" : "image/jpeg,image/png"}
             onChange={(e) => { void chosen(k, e.target.files?.[0]); e.target.value = ""; }} />
         </label>
       </li>
@@ -161,7 +203,7 @@ function Application({ labels: l, kind, applicationId, personId, initial, family
 
   const today = new Date().toISOString().slice(0, 10);
   return (
-    <form ref={form} className="bocw-form" aria-busy={pending} onSubmit={(e) => { e.preventDefault(); if (pending || step === "pay") return; if (step === "edit") preview(); else if (payable) { setStep("pay"); window.scrollTo({ top: 0 }); } else send(); }}>
+    <form ref={form} className="bocw-form" aria-busy={pending} onSubmit={(e) => { e.preventDefault(); if (pending || step === "pay") return; if (step === "edit") { if (open) void preview(); } else if (payable) { setStep("pay"); window.scrollTo({ top: 0 }); } else send(); }}>
       {applicationId && <input type="hidden" name="id" value={applicationId} />}
       {personId && <input type="hidden" name="person_id" value={personId} />}
       <Progress label={l.stepsTitle} steps={[l.stepEnter, l.stepReview, ...(payable ? [l.stepPayment] : []), l.stepOfficer].map((label, i) => {
@@ -169,7 +211,24 @@ function Application({ labels: l, kind, applicationId, personId, initial, family
         return { label, state: i < at ? "done" as const : i === at ? "now" as const : "next" as const };
       })} />
 
-      <div hidden={step !== "edit"} className="form-layout">
+      {!resubmit && !offline && (
+        <section className="panel aadhaar-check" id="s-check" hidden={step !== "edit"}>
+          <h2>{l.dupTitle}</h2>
+          <div className="aadhaar-row">
+            <div className="field">
+              <label htmlFor="b-aadhaar">{f.aadhaar}<span className="req" aria-hidden="true"> *</span></label>
+              <input id="b-aadhaar" name="aadhaar" className="input" required inputMode="numeric" pattern="[0-9]{12}" maxLength={12} autoComplete="off" title={l.aadhaarHint} placeholder={l.aadhaarHint} defaultValue={initial.aadhaar ?? ""}
+                onChange={() => { setCheck(null); setPassed({ ids: "", reason: "" }); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); runCheck(); } }} />
+            </div>
+            <button type="button" className="btn btn-main" disabled={checking} onClick={runCheck}>{checking ? l.dupChecking : l.dupCheck}</button>
+          </div>
+          {check && <AadhaarResult check={check} labels={l} pages={pages} entered={entered} reason={check.result === "possible" && passed.ids === ids(check) ? passed.reason : ""} onDifferent={(reason) => setPassed({ ids: ids(check), reason })} />}
+          {!check && <p className="muted">{l.dupFirst}</p>}
+          <input type="hidden" name="duplicate_reason" value={passed.reason} />
+        </section>
+      )}
+
+      <div hidden={step !== "edit" || !open} className="form-layout">
         <nav className="form-index" aria-label={l.sectionsNav}>
           <ul>
             {([["s-worker", l.workerTitle, User], ["s-family", l.familyTitle, Users], ["s-bank", l.bankTitle, Landmark], ["s-address", l.addressTitle, MapPin], ["s-other", l.otherTitle, Tag], ["s-work", l.workplaceTitle, Briefcase], ["s-uploads", l.uploads, FileUp], ...(kind === "legacy" ? [["s-legacy", l.legacyTitle, History] as const] : [])] as const).map(([id, title, Icon]) => <li key={id}><a href={`#${id}`}><Icon aria-hidden="true" />{title}</a></li>)}
@@ -179,7 +238,8 @@ function Application({ labels: l, kind, applicationId, personId, initial, family
         <section className="panel" id="s-worker">
           <h2>{l.workerTitle}</h2>
           <div className="form-grid">
-            {text("aadhaar", { inputMode: "numeric", pattern: "[0-9]{12}", maxLength: 12, title: l.aadhaarHint, placeholder: initial.aadhaar || l.aadhaarHint, defaultValue: resubmit ? "" : initial.aadhaar ?? "" }, resubmit)}
+            {offline && text("aadhaar", { inputMode: "numeric", pattern: "[0-9]{12}", maxLength: 12, title: l.aadhaarHint, placeholder: l.aadhaarHint })}
+            {resubmit && text("aadhaar", { inputMode: "numeric", pattern: "[0-9]{12}", maxLength: 12, title: l.aadhaarHint, placeholder: initial.aadhaar || l.aadhaarHint, defaultValue: "" }, true)}
             {text("name", { maxLength: 120, minLength: 2 })}
             {text("father_name", { maxLength: 120 })}
             {pick("gender", CHOICES.gender)}
@@ -320,7 +380,17 @@ function Application({ labels: l, kind, applicationId, personId, initial, family
         </div>
       )}
 
-      {step === "pay" && (
+      {step === "pay" && offline && (
+        <section className="panel cash">
+          <h2>{l.cashTitle}</h2>
+          <p className="cash-amount">₹{fee(Number(chosenYears))}</p>
+          <ul className="rows"><li><span>{l.lineOnce}</span><span>₹50</span></li><li><span>{l.lineYears} × {chosenYears}</span><span>₹{12 * Number(chosenYears)}</span></li></ul>
+          <label className="field"><span>{l.cashReceipt} *</span><input className="input" value={receipt} maxLength={40} onChange={(e) => setReceipt(e.target.value)} /></label>
+          <label className="check-line"><input type="checkbox" checked={taken} onChange={(e) => setTaken(e.target.checked)} /> {l.cashTaken.replace("{amount}", `₹${fee(Number(chosenYears))}`)}</label>
+          <div className="form-actions"><button type="button" className="btn" onClick={() => setStep("preview")}>{l.back}</button><button type="button" className="btn btn-main" disabled={!taken || receipt.trim().length < 3} onClick={() => send()}>{l.cashSave}</button></div>
+        </section>
+      )}
+      {step === "pay" && !offline && (
         <PayFlow labels={l} amount={fee(Number(chosenYears))} payer={payer} lines={[[l.lineOnce, 50], [`${l.lineYears} × ${chosenYears}`, 12 * Number(chosenYears)]]}
           sending={pending} failed={!!error} onBack={() => setStep("preview")} onPaid={(mode) => send(mode)} />
       )}

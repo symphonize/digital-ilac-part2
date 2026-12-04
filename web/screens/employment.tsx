@@ -4,6 +4,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { RecordPicker } from "@/components/RecordPicker";
 import { WorkerPick } from "@/components/WorkerPick";
 import { read } from "@/lib/api";
+import { Requisitions } from "./requisition";
 import { slugFor } from "@/lib/pages";
 import { Figures } from "./figures";
 import type { Candidate, Employer, JobEvent, Offer, ScreenProps, Vacancy, Worksite } from "./types";
@@ -173,6 +174,7 @@ export async function Employers() {
           </table>
         </div>
       )}
+      <Requisitions role="employment" employers={employers} sites={sites} />
       <h2>{t("demand")}</h2>
       <VacancyTable vacancies={vacancies} manage />
       <VacancyForm employers={employers} sites={sites} />
@@ -253,6 +255,7 @@ export async function EmployerWorkspace() {
         <div className="card-head"><h2>{own.name}</h2><span className="mono">{own.ref}</span></div>
         <p>{own.industry} · {f("contact")}: {own.contact}{own.mobile && ` · ${own.mobile}`}</p>
       </section>
+      <Requisitions role="employer" sites={sites} />
       <h2>{t("myVacancies")}</h2>
       <VacancyTable vacancies={vacancies} manage />
       <VacancyForm sites={sites} />

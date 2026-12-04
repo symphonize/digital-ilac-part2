@@ -19,6 +19,7 @@ import { Chip, Field, words } from "./ui";
 
 export const bocwLabels = async () => ((await getMessages()) as unknown as { bocw: Record<string, string> }).bocw;
 const page = (code: string, query = "") => `/${slugFor(code)}${query}`;
+const checkPages = () => ({ record: slugFor("S13"), application: slugFor("S45"), correct: slugFor("S44"), renew: slugFor("S46") });
 const STATUS = ["pending", "returned", "approved", "rejected"];
 
 export async function BocwRegister({ user, query }: ScreenProps) {
@@ -31,7 +32,7 @@ export async function BocwRegister({ user, query }: ScreenProps) {
     return (
       <>
         <p className="notice" role="status">{l.returnedBecause} {a.remarks}</p>
-        <BocwForm labels={l} kind={a.kind} applicationId={a.id} initial={a.form as Record<string, string>} family={a.form.family ?? []} />
+        <BocwForm pages={checkPages()} labels={l} kind={a.kind} applicationId={a.id} initial={a.form as Record<string, string>} family={a.form.family ?? []} />
       </>
     );
   }
@@ -46,7 +47,7 @@ export async function BocwRegister({ user, query }: ScreenProps) {
     <>
       {p && <p className="notice">{l.forWorker} <strong>{p.name_en}</strong> ({p.ref})</p>}
       <p className="muted">{l.newIntro}</p>
-      <BocwForm key={p?.id ?? "new"} labels={l} kind="new" personId={p?.id} initial={initial} family={[]} extra={extra} />
+      <BocwForm pages={checkPages()} key={p?.id ?? "new"} labels={l} kind="new" personId={p?.id} initial={initial} family={[]} extra={extra} />
     </>
   );
 }
@@ -57,7 +58,7 @@ export async function LegacyRegister() {
   return (
     <>
       <p className="muted">{l.legacyIntro}</p>
-      <BocwForm labels={l} kind="legacy" initial={{}} family={[]} />
+      <BocwForm pages={checkPages()} labels={l} kind="legacy" initial={{}} family={[]} />
     </>
   );
 }
@@ -135,6 +136,7 @@ async function ApplicationDetail({ user, query }: ScreenProps) {
   const [a, l, { f, v, t, date, time }] = await Promise.all([read<FullApplication | null>("get_bocw", { id: query.id! }), bocwLabels(), words()]);
   if (!a) return <p className="panel">{t("noRecords")}</p>;
   const shown = (k: string) => (["dob", "old_reg_date", "old_valid_until"].includes(k) ? date(a.form[k]) : fieldText(l, k, a.form[k]));
+  const cash = ["registration", "alo", "supervisor"].includes(user.role) ? await read<{ receipt: string | null; amount: number; by_name: string; captured_at: string } | null>("outreach_receipt", { application_id: a.id }) : null;
   const officer = user.role === "supervisor" && a.status === "pending";
   const photo = a.files.find((x) => x.kind === "photo")?.content;
   const paid = a.payments[0];
@@ -147,6 +149,7 @@ async function ApplicationDetail({ user, query }: ScreenProps) {
   ];
   return (
     <>
+      {cash?.receipt && <p className="notice">{l.cashRecord.replace("{amount}", `₹${cash.amount}`).replace("{receipt}", cash.receipt).replace("{officer}", cash.by_name).replace("{date}", time(cash.captured_at))}</p>}
       <p><Link href={page("S45")}>← {l.allApplications}</Link></p>
       {query.done === "sent" && <p className="notice notice-ok" role="status">{l.sent}</p>}
       <section className="app-head">

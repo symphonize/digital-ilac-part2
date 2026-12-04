@@ -1,8 +1,10 @@
 // S05 the System Administrator changes the rules and restores versions; a saved change applies at once.
 import { ActionForm } from "@/components/ActionForm";
+import { type Mentor } from "@/components/MentorPick";
+import { Reveal } from "@/components/Reveal";
 import { read } from "@/lib/api";
 import type { ConfigVersion } from "./types";
-import { Chip, Field, words } from "./ui";
+import { Chip, Field, Select, words } from "./ui";
 
 const RULES = {
   intake: { action: "propose_intake_config", fields: ["gender", "mobile", "dob", "address", "occupation"] },
@@ -12,15 +14,17 @@ const RULES = {
   milestone: { action: "propose_milestone_config", fields: [] },
   report: { action: "propose_report_config", fields: [] },
   readiness: { action: "propose_readiness_config", fields: [] },
+  closure: { action: "propose_closure_config", fields: [] },
 } as const;
 const KEYS = Object.keys(RULES) as (keyof typeof RULES)[];
-const METRICS = ["cases_with_plan", "referrals_admitted", "milestones_achieved", "welfare_closed"];
+const METRICS = ["dependents_counselled", "appointments_completed", "interest_assessed", "iecp_prepared", "iecp_active", "plans_completed", "followups_pending", "continuation_verified", "cases_with_plan", "referrals_admitted", "admissions_verified", "vocational_verified", "scholarships_received", "milestones_achieved", "welfare_closed"];
 const FILTERS = ["period", "centre"];
 
 /** What a version of the rules requires, in words. */
 export async function RuleText({ c }: { c: ConfigVersion }) {
   const { f, v, t } = await words();
   const { value } = c;
+  if (c.key === "closure") return <>{t("closureBy")}: {value.roles?.map((x) => v(`role_${x}`)).join(", ")}</>;
   if (c.key === "readiness") return t(value.enabled ? "readinessOn" : "readinessOff");
   if (c.key === "referral") return t("clockDays", { n: value.sla_days ?? 0 });
   if (c.key === "trip") return <>{t(value.approval_required ? "tripApprovalOn" : "tripApprovalOff")}<br />{t(value.escort_required ? "tripEscortOn" : "tripEscortOff")}</>;
@@ -101,6 +105,11 @@ export async function Configuration() {
                   {FILTERS.map((x) => <label key={x}><input type="checkbox" name="filters" value={x} defaultChecked={active.value.filters?.includes(x)} /> {v(`filter_${x}`)}</label>)}
                 </fieldset>
               </>
+            ) : key === "closure" ? (
+              <fieldset className="checks column">
+                <legend>{t("closureBy")}</legend>
+                {["counsellor", "supervisor"].map((r) => <label key={r}><input type="checkbox" name="roles" value={r} defaultChecked={active.value.roles?.includes(r)} /> {v(`role_${r}`)}</label>)}
+              </fieldset>
             ) : key === "trip" ? (
               <>
                 <fieldset className="checks column">
@@ -145,6 +154,34 @@ export async function Configuration() {
         );
       })}
       <Versions versions={versions} />
+    </>
+  );
+}
+
+const EXPERTISE = ["continuation", "vocational_technical", "higher", "residential", "competitive_digital", "scholarship"];
+
+/** The Administrator's list of approved counsellors and mentors. */
+export async function Mentors() {
+  const [mentors, { f, v, t }] = await Promise.all([read<Mentor[]>("list_mentors"), words()]);
+  const name = (k: string) => (k === "scholarship" ? v("edkind_scholarship") : v(`pathway_${k}`));
+  const form = (m?: Mentor) => (
+    <ActionForm action="save_mentor" className="panel" key={m ? `${m.name}-${m.approved}-${m.days.join()}` : "new"} reset={!m}>
+      <div className="form-grid">
+        <Field name="name" id={`mn-${m?.name ?? "new"}`} label={f("name")} required minLength={2} maxLength={120} defaultValue={m?.name ?? ""} readOnly={!!m} />
+        <Select name="kind" id={`mk-${m?.name ?? "new"}`} label={t("type")} required defaultValue={m?.kind ?? "mentor"} options={["counsellor", "mentor"].map((k) => [k, v(`mentor_${k}`)])} />
+        <Field name="hours" id={`mh-${m?.name ?? "new"}`} label={t("hours")} maxLength={60} defaultValue={m?.hours ?? "10:00 to 17:00"} />
+      </div>
+      <fieldset className="checks"><legend>{t("expertise")}</legend>{EXPERTISE.map((k) => <label key={k}><input type="checkbox" name="expertise" value={k} defaultChecked={m?.expertise.includes(k)} /> {name(k)}</label>)}</fieldset>
+      <fieldset className="checks"><legend>{t("workingDays")}</legend>{[1, 2, 3, 4, 5, 6, 7].map((n) => <label key={n}><input type="checkbox" name="days" value={n} defaultChecked={m ? m.days.includes(n) : n < 7} /> {t(`day${n}`)}</label>)}</fieldset>
+      <div className="checks"><label><input type="checkbox" name="approved" value="true" defaultChecked={m?.approved ?? true} /> {t("approved")}</label></div>
+      <button className="btn btn-main">{t("saveMentor")}</button>
+    </ActionForm>
+  );
+  return (
+    <>
+      <h2>{t("mentorsTitle")}</h2>
+      <ul className="stack">{mentors.map((m) => <li key={m.name} className="panel"><div className="card-head"><h3>{m.name} <span className="muted">{v(`mentor_${m.kind}`)}</span></h3><Chip value={m.approved ? "verified" : "rejected"} label={t(m.approved ? "approved" : "notApproved")} /></div><p className="muted">{m.expertise.map(name).join(", ")} · {m.days.map((d) => t(`day${d}`)).join(" ")} · {m.hours}</p><Reveal label={t("editDetails")}>{form(m)}</Reveal></li>)}</ul>
+      <Reveal label={t("addMentor")} main>{form()}</Reveal>
     </>
   );
 }

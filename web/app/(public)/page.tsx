@@ -1,4 +1,4 @@
-import { ArrowRight, Bell, Building2, CheckCircle2, ExternalLink, FileText, HardHat, HeartHandshake, IdCard, MapPin, Scale, Search, ShieldAlert, UserCheck, Users, type LucideIcon } from "lucide-react";
+import { Bell, Building2, CheckCircle2, ExternalLink, HardHat, IdCard, Scale, Search, ShieldAlert, UserCheck, Users, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Home() {
   const [t, ui, locale] = await Promise.all([getTranslations("public"), getTranslations("ui"), getLocale()]);
   const h = (key: string) => t(`home.${key}` as never);
-  const services: [href: string, key: string, icon: LucideIcon][] = [["/check-worker-status", "status", Search], ["/schemes", "schemes", HeartHandshake], ["#centres", "centre", MapPin], ["/acts", "acts", FileText]];
+  const services: [href: string, key: string][] = [["/check-worker-status", "status"], ["/schemes", "schemes"], ["#centres", "centre"], ["/acts", "acts"]];
   const lang = locale === "te" ? "te" : "en";
   const other = lang === "te" ? en : te;
   const galleryDate = new Intl.DateTimeFormat(lang === "te" ? "te-IN" : "en-IN", { dateStyle: "medium" }).format(new Date(GALLERY_DATE));
@@ -60,18 +60,20 @@ export default async function Home() {
         <Link className={styles.newsAll} href="/acts#docs">{t("home.noticesAll")}</Link>
       </section>
 
-      <nav className="container quick" aria-label={h("servicesTitle")}>
-        <ul>
-          {services.map(([href, key, Icon]) => (
-            <li key={key}>
-              <Link href={href}>
-                <span className="quick-icon"><Icon aria-hidden="true" /></span>
-                <span><strong>{h(`${key}T`)}</strong><span>{h(`${key}D`)}</span></span>
-                <ArrowRight aria-hidden="true" className="quick-go" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+      <nav className="desk" aria-labelledby="desk-h">
+        <div className="desk-inner">
+          <h2 id="desk-h">{h("servicesTitle")}</h2>
+          <ul>
+            {services.map(([href, key]) => (
+              <li key={key}>
+                <Link href={href}>
+                  <strong>{h(`${key}T`)}</strong>
+                  <span>{h(`${key}D`)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       </nav>
 
       <section className={styles.section} aria-labelledby="steps-h">
@@ -91,9 +93,9 @@ export default async function Home() {
         <div className="container">
           {head("schemes-h", h("schemesT"), h("schemesD"))}
           <ul className="scheme-cards">
-            {SCHEME_KEYS.slice(0, 6).map((key) => <li key={key}><HeartHandshake aria-hidden="true" /><strong>{ui(`scheme_${key}_name` as never)}</strong><p>{ui(`scheme_${key}_benefit` as never)}</p></li>)}
+            {SCHEME_KEYS.slice(0, 6).map((key) => <li key={key}><strong>{ui(`scheme_${key}_name` as never)}</strong><p>{ui(`scheme_${key}_benefit` as never)}</p></li>)}
           </ul>
-          <p className="more"><Link className="btn btn-primary" href="/schemes">{h("allSchemes")} <ArrowRight aria-hidden="true" /></Link></p>
+          <p className="more"><Link className="btn btn-primary" href="/schemes">{h("allSchemes")}</Link></p>
         </div>
       </section>
 

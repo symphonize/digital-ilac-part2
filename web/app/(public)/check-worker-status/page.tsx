@@ -13,7 +13,7 @@ export default async function CheckWorkerStatus() {
   return (
     <>
     <PageBanner title={labels.title} lede={labels.lede} />
-    <div className="container page narrow">
+    <div className="container page">
       <StatusForm labels={labels} locale={locale} />
     </div>
     </>
