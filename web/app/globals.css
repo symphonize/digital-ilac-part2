@@ -714,15 +714,18 @@ h2[id], .case-steps { scroll-margin-top: 7rem; }
 }
 @media (max-width: 700px) {
   .top-stick { position: sticky; }
-  .content .table-wrap:has(table.stacks) { overflow: visible; background: transparent; border: 0; }
-  .content table.stacks { display: block; min-width: 0; width: 100%; }
-  .content table.stacks thead { display: none; }
-  .content table.stacks tbody { display: grid; gap: .625rem; }
-  .content table.stacks tr { display: block; background: #fff; border: 1px solid var(--color-line); border-radius: 14px; padding: .375rem .875rem; }
-  .content table.stacks :is(td, th) { display: block; position: relative; width: auto; min-height: 2.25rem; padding: .375rem 0 .375rem 8.25rem; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
-  .content table.stacks :is(td, th) + :is(td, th) { border-top: 1px solid var(--color-concrete); }
-  .content table.stacks :is(td, th)::before { content: attr(data-label); position: absolute; left: 0; top: .45rem; width: 7.5rem; font-size: .75rem; font-weight: 600; color: var(--color-muted); }
-  .content table.stacks :is(td, th)[data-label=""] { padding-left: 0; }
+}
+/* Cards, for a table that does not fit */
+@media screen {
+  .content .table-wrap.stacked { overflow: visible; background: transparent; border: 0; }
+  .content .table-wrap.stacked table.stacks { display: block; min-width: 0; width: 100%; }
+  .content .table-wrap.stacked table.stacks thead { display: none; }
+  .content .table-wrap.stacked table.stacks tbody { display: grid; gap: .625rem; }
+  .content .table-wrap.stacked table.stacks tr { display: block; background: #fff; border: 1px solid var(--color-line); border-radius: 14px; padding: .375rem .875rem; }
+  .content .table-wrap.stacked table.stacks :is(td, th) { display: block; position: relative; width: auto; min-height: 2.25rem; padding: .375rem 0 .375rem 8.25rem; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .content .table-wrap.stacked table.stacks :is(td, th) + :is(td, th) { border-top: 1px solid var(--color-concrete); }
+  .content .table-wrap.stacked table.stacks :is(td, th)::before { content: attr(data-label); position: absolute; left: 0; top: .45rem; width: 7.5rem; font-size: .75rem; font-weight: 600; color: var(--color-muted); }
+  .content .table-wrap.stacked table.stacks :is(td, th)[data-label=""] { padding-left: 0; }
 }
 
 /* Studies and documents of a family member, and the number beside a menu entry */
@@ -765,3 +768,53 @@ h2[id], .case-steps { scroll-margin-top: 7rem; }
 .la-sheet { max-width: 62rem; }
 .la-sheet table { width: 100%; font-size: .8125rem; }
 .la-sheet :is(th, td) { white-space: normal; padding: .375rem .5rem; }
+
+/* The phone preview: one screen, one phone, no scroll bars around it */
+.phone-dialog { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; overflow: hidden; }
+.phone-dialog[open] { display: grid; place-items: center; }
+.phone-fit { position: relative; }
+.phone-fit .phone { position: absolute; top: 0; left: 0; width: 410px; transform-origin: top left; }
+.phone-close { position: fixed; top: 1rem; right: 1rem; z-index: 1; }
+html:has(.phone-dialog[open]) { overflow: hidden; }
+html.in-phone, html.in-phone * { scrollbar-width: none; }
+
+/* Laptop and desktop: the header on one line, and a side menu without a heavy scroll bar of its own */
+@media (min-width: 900px) {
+  .top { flex-wrap: nowrap; gap: .625rem; padding: .375rem 1rem; }
+  .top > img { flex: none; }
+  .top-title { min-width: 0; flex: 1; }
+  .top-title > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top .top-who, .top .phone-switch, .top > form { flex: none; }
+  .top > form:not(.switcher) .btn-quiet { white-space: nowrap; }
+  .top .switcher { flex: 0 1 auto; min-width: 0; }
+  .top .switcher label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .top .switcher .input { width: 100%; max-width: 17rem; text-overflow: ellipsis; }
+  .top .phone-switch { white-space: nowrap; }
+  .side { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .25) transparent; overscroll-behavior: contain; }
+}
+@media (min-width: 900px) and (max-width: 1599px) {
+  .top .top-who { display: none; }
+  .shell { grid-template-columns: 15rem minmax(0, 1fr); }
+  .content { padding-inline: 1rem; }
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  .shell { grid-template-columns: 13.5rem minmax(0, 1fr); }
+  .top-title strong { font-size: .9375rem; }
+  .top .phone-switch, .top > form:not(.switcher) .btn-quiet { font-size: 0; gap: .375rem; }
+  .top .switcher .input { max-width: 12rem; }
+}
+/* Short screens, such as a laptop with display scaling: less height for the frame, more for the page */
+@media (min-width: 900px) and (max-height: 780px) {
+  .utility { min-height: 30px; padding-block: 0; }
+  .utility button { min-height: 24px; }
+  .top > img { width: 36px; height: 36px; }
+  .side-brand { padding: .5rem .875rem; }
+  .side nav { padding: .25rem 0; }
+  .side nav a, .side-group summary { min-height: 34px; padding-block: .25rem; font-size: .8125rem; line-height: 1.25; gap: .625rem; }
+  .side nav svg { width: 17px; height: 17px; }
+  .content { padding-top: 1rem; }
+}
+/* Wide screens show table cards side by side; on laptops tables are set a little tighter so more of them fit */
+@media screen and (min-width: 720px) { .content .table-wrap.stacked table.stacks tbody { grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); align-items: start; } }
+@media screen and (min-width: 900px) and (max-width: 1599px) { .content .table-wrap:not(.stacked) :is(th, td) { padding-inline: .625rem; font-size: .875rem; } }
+html:has(.phone-dialog[open]) .side { overflow: hidden; }

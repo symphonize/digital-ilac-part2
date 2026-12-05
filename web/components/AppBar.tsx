@@ -43,20 +43,28 @@ export function AppBar({ tabs, items, labels, who, children }: Props) {
   );
 }
 
-/** On a phone each table row is shown as a card, so every cell carries the heading of its column. */
+/** Each cell carries the heading of its column, and a table that does not fit its place is shown as cards. */
 function useWideTables(path: string) {
   useEffect(() => {
-    const label = () => document.querySelectorAll<HTMLTableElement>("#main table").forEach((table) => {
-      const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent?.trim() ?? "");
-      if (!heads.length) return;
-      table.classList.add("stacks");
-      table.querySelectorAll("tbody tr").forEach((row) => [...row.children].forEach((cell, i) => { if (cell.getAttribute("data-label") !== (heads[i] ?? "")) cell.setAttribute("data-label", heads[i] ?? ""); }));
-    });
-    label();
     const main = document.getElementById("main");
     if (!main) return;
-    const watch = new MutationObserver(label);
+    let frame = 0;
+    const arrange = () => main.querySelectorAll<HTMLTableElement>("table").forEach((table) => {
+      const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent?.trim() ?? "");
+      const wrap = table.closest<HTMLElement>(".table-wrap");
+      if (!heads.length || !wrap || !wrap.clientWidth) return;
+      table.classList.add("stacks");
+      table.querySelectorAll("tbody tr").forEach((row) => [...row.children].forEach((cell, i) => { if (cell.getAttribute("data-label") !== (heads[i] ?? "")) cell.setAttribute("data-label", heads[i] ?? ""); }));
+      // Measured as a table first, so it goes back to one when there is room again.
+      wrap.classList.remove("stacked");
+      wrap.classList.toggle("stacked", window.innerWidth <= 700 || table.scrollWidth > wrap.clientWidth + 1);
+    });
+    const later = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(arrange); };
+    arrange();
+    const watch = new MutationObserver(later);
     watch.observe(main, { childList: true, subtree: true, characterData: true });
-    return () => watch.disconnect();
+    const size = new ResizeObserver(later);
+    size.observe(main);
+    return () => { watch.disconnect(); size.disconnect(); cancelAnimationFrame(frame); };
   }, [path]);
 }
