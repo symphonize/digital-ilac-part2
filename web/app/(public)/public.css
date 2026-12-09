@@ -143,7 +143,7 @@
 
 /* The opening picture, over the whole page until its cross is pressed. */
 .public .welcome { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: rgb(10 16 40 / .88); }
-.public .welcome figure { position: relative; margin: 0; width: min(100%, 1200px, 180vh); }
+.public .welcome figure { position: relative; margin: 0; width: min(100%, 1100px, 150dvh); }
 .public .welcome img { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 24px 60px rgb(0 0 0 / .45); }
 .public .welcome button { position: absolute; top: -14px; right: -6px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #fff; background: var(--color-primary-dark); color: #fff; cursor: pointer; box-shadow: 0 6px 16px rgb(0 0 0 / .35); }
 .public .welcome button:hover { background: #a8382b; }
