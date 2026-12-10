@@ -11,6 +11,25 @@
           "service": "api",
           "format": "url",
           "env": "CORE_API_URL"
+        },
+        {
+          "type": "service",
+          "service": "ai",
+          "format": "url",
+          "env": "AI_API_URL"
+        }
+      ]
+    },
+    "ai": {
+      "root": "ai/",
+      "framework": "fastapi",
+      "entrypoint": "main:app",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "api",
+          "format": "url",
+          "env": "CORE_API_URL"
         }
       ]
     },

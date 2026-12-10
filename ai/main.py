@@ -29,13 +29,25 @@ app = FastAPI(title="ILAC knowledge assistant", docs_url=None, redoc_url=None, o
 # One client for every call: setting up a new one costs more than the call itself.
 HTTP = httpx.AsyncClient()
 
-CORE = os.getenv("CORE_API_URL", "http://127.0.0.1:8080").rstrip("/")
+def _core_url() -> str:
+    return os.getenv("CORE_API_URL", "http://127.0.0.1:8080").rstrip("/")
+
+
+def _model() -> str:
+    return os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+
+def _embed_model() -> str:
+    return os.getenv("GEMINI_EMBED_MODEL", "gemini-embedding-001")
+
+
+CORE = _core_url()
 VALKEY_HOST = os.getenv("VALKEY_HOST", "").strip()
 VALKEY_PORT = int(os.getenv("VALKEY_PORT", "6379"))
 CHECK_INTERVAL = max(0.5, float(os.getenv("CHECK_INTERVAL_SECONDS", "4")))
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/models"
-MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-EMBED_MODEL = os.getenv("GEMINI_EMBED_MODEL", "gemini-embedding-001")
+MODEL = _model()
+EMBED_MODEL = _embed_model()
 PACE = float(os.getenv("STREAM_PACE_SECONDS", "0.3"))
 # Slow release leaves time to change access or withdraw a source while an answer is arriving.
 SLOW_PACE = float(os.getenv("SLOW_PACE_SECONDS", "12"))
@@ -79,7 +91,7 @@ class Core:
         self.token = token
 
     async def call(self, name: str, args: dict) -> dict:
-        res = await HTTP.post(f"{CORE}/rpc/{name}", json=args, headers={"authorization": f"Bearer {self.token}"}, timeout=15)
+        res = await HTTP.post(f"{_core_url()}/rpc/{name}", json=args, headers={"authorization": f"Bearer {self.token}"}, timeout=15)
         if res.status_code == 401:
             raise HTTPException(401, "sign_in_required")
         if res.status_code >= 400:
@@ -106,7 +118,7 @@ def text_of(passage: dict, language: str) -> tuple[str, str]:
 
 
 def citation(p: dict, number: int) -> dict:
-    return {"number": number, **{k: p.get(k) for k in ("id", "reference", "title_en", "title_te", "version", "section", "effective_date", "route_en", "route_te", "body_en", "body_te")}}
+    return {"number": number, **{k: p.get(k) for k in ("id", "reference", "title_en", "title_te", "version", "section", "effective_date", "valid_until", "district", "route_en", "route_te", "body_en", "body_te")}}
 
 
 def cosine(a: list[float], b: list[float]) -> float:
@@ -123,9 +135,10 @@ async def gemini(path: str, body: dict) -> dict:
 
 async def rerank(question: str, passages: list[dict]) -> list[dict]:
     """Orders the word-matched passages by meaning as well, using embeddings."""
+    embed_model = _embed_model()
     texts = [question] + [f"{p['title_en']}. {p['body_en']} {p.get('body_te') or ''}" for p in passages]
-    body = {"requests": [{"model": f"models/{EMBED_MODEL}", "content": {"parts": [{"text": t}]}} for t in texts]}
-    vectors = [e["values"] for e in (await gemini(f"{EMBED_MODEL}:batchEmbedContents", body))["embeddings"]]
+    body = {"requests": [{"model": f"models/{embed_model}", "content": {"parts": [{"text": t}]}} for t in texts]}
+    vectors = [e["values"] for e in (await gemini(f"{embed_model}:batchEmbedContents", body))["embeddings"]]
     top = max(p["score"] for p in passages) or 1
     return sorted(passages, key=lambda p: (not p["exact"], -(p["score"] / top + cosine(vectors[0], vectors[passages.index(p) + 1]))))
 
@@ -143,7 +156,7 @@ async def compose(question: str, language: str, safe: list[tuple[int, str]]) -> 
         "contents": [{"role": "user", "parts": [{"text": f"{sources}\n\nQuestion: {question}"}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0},
     }
-    reply = await gemini(f"{MODEL}:generateContent", body)
+    reply = await gemini(f"{_model()}:generateContent", body)
     items = json.loads(reply["candidates"][0]["content"]["parts"][0]["text"])["sentences"]
     known = {n for n, _ in safe}
     if not items or any(i.get("source") not in known or not str(i.get("text", "")).strip() or INSTRUCTION.search(i["text"]) for i in items):
@@ -157,7 +170,7 @@ def line(event: dict) -> str:
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "model": MODEL if os.getenv("GEMINI_API_KEY") else None}
+    return {"ok": True, "model": _model() if os.getenv("GEMINI_API_KEY") else None}
 
 
 @app.post("/ask")
