@@ -818,3 +818,24 @@ html.in-phone, html.in-phone * { scrollbar-width: none; }
 @media screen and (min-width: 720px) { .content .table-wrap.stacked table.stacks tbody { grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); align-items: start; } }
 @media screen and (min-width: 900px) and (max-width: 1599px) { .content .table-wrap:not(.stacked) :is(th, td) { padding-inline: .625rem; font-size: .875rem; } }
 html:has(.phone-dialog[open]) .side { overflow: hidden; }
+
+/* Profile and development plan: who it is on one line, then the plan */
+.person-line { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; color: var(--color-muted); }
+.plan-list { display: grid; gap: .625rem; list-style: none; padding: 0; margin: 0; }
+.plan-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .75rem 1.5rem; }
+.plan-list li > div:first-child { flex: 1 1 18rem; min-width: 0; }
+.plan-list h3 { margin: 0 0 .25rem; font-size: 1.0625rem; color: var(--color-primary); }
+.plan-list p { margin: 0; }
+.plan-state { display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; }
+.finder .btn { white-space: nowrap; }
+@media (max-width: 600px) { .plan-state { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; } }
+
+/* Development plan */
+.plan-head { display: grid; gap: .75rem; }
+.plan-head h2, .plan-head h3 { margin: 0; }
+.plan-progress { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.plan-progress progress { width: min(18rem, 100%); height: .75rem; accent-color: var(--color-primary); }
+.plan-tools { display: flex; flex-wrap: wrap; gap: 0 .75rem; align-items: flex-start; }
+.plan-tools > .reveal.shown { flex-basis: 100%; }
+.plan-outcome { margin-top: .25rem; font-weight: 600; }
+.needs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .375rem 1rem; }

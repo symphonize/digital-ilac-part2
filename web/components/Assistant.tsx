@@ -66,7 +66,7 @@ export function Assistant({ labels: l, language, citePath }: { labels: Assistant
           </div>
           <label className="checks">
             <input type="checkbox" checked={slow} onChange={(e) => setSlow(e.target.checked)} />{" "}
-            {te ? "నెమ్మది ప్రసారం (డెమో)" : "Slow stream (demo)"}
+            {l.slowAnswer}
           </label>
           <button className="btn btn-main" disabled={busy}>{busy ? l.answering : l.ask}</button>
         </div>

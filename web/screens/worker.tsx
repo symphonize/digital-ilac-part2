@@ -8,6 +8,7 @@ import { Figures } from "./figures";
 import { renewalDue } from "@/lib/bocw";
 import type { Appointment, Batch, JobEvent, Offer, Record360, Referral, ServiceRequest, Trip, Vacancy } from "./types";
 import { Chip, words } from "./ui";
+import { MyPlan } from "./plan";
 
 /** The worker's offers; an open offer can be accepted or declined here. */
 async function Offers({ offers }: { offers: Offer[] }) {
@@ -94,13 +95,12 @@ export async function MyJobs() {
 }
 
 export async function WorkerHome() {
-  const [record, requests, referrals, offers, batches, { f, v, t, date, name }] = await Promise.all([
+  const [record, requests, referrals, offers, batches, { v, t, date, name }] = await Promise.all([
     read<Record360 | null>("get_person"), read<ServiceRequest[]>("list_requests"), read<Referral[]>("list_referrals"), read<Offer[]>("list_offers"), read<Batch[]>("list_batches"), words()]);
   if (!record) return <p className="panel">{t("noOwnRecord")}</p>;
   const p = record.person;
   const waiting = offers.filter((o) => o.status === "offered");
   const trainings = batches.filter((b) => b.enrolments[0] && b.enrolments[0].status !== "withdrawn");
-  const actions = record.plan.filter((i) => i.status === "open");
   return (
     <>
       <section className="panel hero">
@@ -129,8 +129,7 @@ export async function WorkerHome() {
           {trainings.length === 0 ? <p className="muted">{t("noTrainingYet")}</p> : <ul className="rows">{trainings.map((b) => <li key={b.id}><span>{b.title}<br /><span className="muted">{date(b.starts_on)}</span></span><Chip value={b.enrolments[0].status} label={v(`att_${b.enrolments[0].status}`)} /></li>)}</ul>}
         </section>
       </div>
-      <h2>{t("plan")}</h2>
-      {actions.length === 0 ? <p className="panel">{t("noPlan")}</p> : <ul className="panel rows">{actions.map((i) => <li key={i.id}><span>{i.goal}</span><span>{i.action}</span><span className="muted">{f("follow_up")}: {date(i.follow_up)}</span></li>)}</ul>}
+      <MyPlan />
     </>
   );
 }

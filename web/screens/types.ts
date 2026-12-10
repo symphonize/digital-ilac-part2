@@ -76,7 +76,7 @@ export type HouseholdExtra = {
   renewals: { id: number; reference: string; valid_until: string; by_name: string | null; at: string }[];
 };
 export type Dependent = { mobile_last4: string | null; id: string; ref: string; name: string; relation: string; dob: string | null; education: string | null; needs: string | null; worker_ref: string; worker_name: string; case_id: string | null };
-export type FollowUp = { id: string; person_id: string; ref: string; name_en: string; name_te: string | null; goal: string; action: string; follow_up: string; overdue: boolean };
+export type FollowUp = { worker_ref: string; plan: string | null; beneficiary: string | null; escalation: string | null; id: string; person_id: string; ref: string; name_en: string; name_te: string | null; goal: string; action: string; follow_up: string; overdue: boolean };
 export type DocFile = { kind: string; mime: string; file_name: string; source: string; at: string; by_name: string | null };
 export type Payment = { id: string; ref: string; purpose: string; amount: number; mode: string; reference: string; by_name: string | null; at: string };
 export type Appointment = { id: string; kind: string; starts_at: string; venue: string; status: string; mode?: string; mentor?: string | null; discussed?: string | null; advice?: string | null; follow_up_on?: string | null };

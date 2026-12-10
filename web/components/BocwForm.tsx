@@ -1,12 +1,12 @@
 "use client";
 // Form XXVII, as the Labour Department's portal takes it: enter, upload, preview, pay, submit to the Assistant Labour Officer.
 import { Briefcase, CheckCircle2, FileUp, History, Landmark, MapPin, Plus, Tag, Trash2, Upload, User, Users } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { checkAadhaar } from "@/app/(app)/aadhaar";
 import { CHOICES, choiceText, fee, fieldText, type Member, yearsFor } from "@/lib/bocw-form";
 import type { DuplicateCheck, DuplicatePages } from "@/lib/duplicate";
 import { type FileKind, readyFile } from "@/lib/ready-files";
-import { READY_WORKERS } from "@/lib/ready-workers";
+import { freshWorkers, KNOWN_WORKERS, type ReadyWorker, usedWorker } from "@/lib/ready-workers";
 import { fileData } from "@/lib/scan";
 import { AadhaarResult } from "./AadhaarResult";
 import { Progress, Sheet, type SheetSection } from "./BocwParts";
@@ -34,16 +34,19 @@ const blank: Member = { name: "", relation: "spouse", dob: "", aadhaar: "", nomi
 /** A new application may be filled from one of the ready workers; one opened from a record or sent back keeps its own details. */
 export function BocwForm(props: Props) {
   const [chosen, setChosen] = useState("");
+  // The new names are made in the browser, so they are added once the page is there.
+  const [workers, setWorkers] = useState<ReadyWorker[]>(KNOWN_WORKERS);
+  useEffect(() => setWorkers([...KNOWN_WORKERS, ...freshWorkers()]), []);
   const { labels: l } = props;
   if (props.applicationId || props.personId) return <Application {...props} />;
-  const ready = chosen === "" ? null : READY_WORKERS[Number(chosen)];
+  const ready = chosen === "" ? null : workers[Number(chosen)];
   return (
     <>
       <div className="panel ready">
         <label className="field" htmlFor="ready-worker"><span>{l.fillFor}</span>
           <select id="ready-worker" className="input" value={chosen} onChange={(e) => setChosen(e.target.value)}>
             <option value="">{l.fillNone}</option>
-            {READY_WORKERS.map((w, i) => <option key={w.initial.phone} value={i}>{w.initial.name} · {choiceText(l, w.initial.trade)}</option>)}
+            {workers.map((w, i) => <option key={w.initial.aadhaar} value={i}>{w.initial.name} · {w.known ? l[`ready_${w.known}`] : choiceText(l, w.initial.trade)}</option>)}
           </select>
         </label>
       </div>
@@ -74,6 +77,7 @@ function Application({ labels: l, kind, applicationId, personId, pages, offline,
   const [check, setCheck] = useState<DuplicateCheck | null>(null);
   const [passed, setPassed] = useState({ ids: "", reason: "" });
   const [checking, startCheck] = useTransition();
+  const [againFor, setAgainFor] = useState("");
   const [entered, setEntered] = useState({ name: "", dob: "", phone: "", village: "" });
   const common: FileKind[] = ["photo", "signature", "declaration"];
   const kinds: FileKind[] = kind === "legacy" ? [...common, "old_card"] : common;
@@ -167,6 +171,7 @@ function Application({ labels: l, kind, applicationId, personId, pages, offline,
   }
 
   function send(mode?: string) {
+    if (initial.aadhaar) usedWorker(initial.aadhaar);
     const data = new FormData(form.current!);
     data.set("_action", "submit_bocw");
     data.set("kind", kind);
@@ -218,11 +223,13 @@ function Application({ labels: l, kind, applicationId, personId, pages, offline,
             <div className="field">
               <label htmlFor="b-aadhaar">{f.aadhaar}<span className="req" aria-hidden="true"> *</span></label>
               <input id="b-aadhaar" name="aadhaar" className="input" required inputMode="numeric" pattern="[0-9]{12}" maxLength={12} autoComplete="off" title={l.aadhaarHint} placeholder={l.aadhaarHint} defaultValue={initial.aadhaar ?? ""}
-                onChange={() => { setCheck(null); setPassed({ ids: "", reason: "" }); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); runCheck(); } }} />
+                onChange={() => { setCheck(null); setPassed({ ids: "", reason: "" }); setAgainFor(""); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); runCheck(); } }} />
             </div>
             <button type="button" className="btn btn-main" disabled={checking} onClick={runCheck}>{checking ? l.dupChecking : l.dupCheck}</button>
           </div>
-          {check && <AadhaarResult check={check} labels={l} pages={pages} entered={entered} reason={check.result === "possible" && passed.ids === ids(check) ? passed.reason : ""} onDifferent={(reason) => setPassed({ ids: ids(check), reason })} />}
+          {check && <AadhaarResult check={check} labels={l} pages={pages} entered={entered} reason={check.result === "possible" && passed.ids === ids(check) ? passed.reason : ""} again={!!againFor}
+            onDifferent={(reason) => setPassed({ ids: ids(check), reason })} onAgain={(person) => { setAgainFor(person); setPassed({ ids: ids(check), reason: "" }); }} />}
+          {againFor && !personId && <input type="hidden" name="person_id" value={againFor} />}
           {!check && <p className="muted">{l.dupFirst}</p>}
           <input type="hidden" name="duplicate_reason" value={passed.reason} />
         </section>

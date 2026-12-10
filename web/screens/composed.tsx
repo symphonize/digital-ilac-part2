@@ -10,6 +10,7 @@ import { Closure, CounsellorWork, DependentProfiles, ScholarshipTracker } from "
 import { WorkAndActivity } from "./dashboard";
 import { CounsellingMonitor, DependentTimeline, OutcomeValidation } from "./outcomes";
 import { Profile } from "./person";
+import { ActionPage } from "./plan";
 import { ClosureAndEscalation, Escalations, ReferralDetail } from "./referrals";
 import { Approvals } from "./registration";
 import { Schemes } from "./schemes";
@@ -17,6 +18,7 @@ import type { ScreenProps } from "./types";
 import { words } from "./ui";
 
 export async function WorkQueue(props: ScreenProps) {
+  if (props.query.action) return <ActionPage id={props.query.action} user={props.user} />;
   return <>{props.user.role === "counsellor" && <CounsellorWork {...props} />}<WorkAndActivity {...props} /></>;
 }
 

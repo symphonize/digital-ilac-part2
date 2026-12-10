@@ -6,19 +6,20 @@ import { ActionForm } from "@/components/ActionForm";
 import { MemberPapers } from "@/components/MemberPapers";
 import { Reveal } from "@/components/Reveal";
 import { StudyFields } from "@/components/StudyFields";
-import { ACCOUNTS } from "@/lib/accounts";
 import { read } from "@/lib/api";
+import { bocwState, bocwTone } from "@/lib/bocw";
 import { slugFor } from "@/lib/pages";
 import { canOpen } from "@/lib/roles";
 import type { ConfigVersion, HouseholdExtra, Payment, PersonRow, Record360, ScreenProps } from "./types";
 import { Documents } from "./documents";
+import { PlanMonitor, PlanPanel } from "./plan";
 import { documentLinks } from "./documents-on-file";
 import { Baseline, Bocw } from "./registry-extra";
 import { Finder } from "./finder";
 import { Chip, Field, Select, words } from "./ui";
 
-const STAFF = ACCOUNTS.filter((a) => a.centre === "S12" && ["registration", "alo", "supervisor", "counsellor", "facilitation", "training"].includes(a.role))
-  .map((a) => [a.en, a.en] as [string, string]);
+/** The monitoring figures head the page until a worker is looked for. */
+const screenOnly = (query: ScreenProps["query"]) => !query.q && !query.id;
 
 /** The two officers who register workers. */
 const isDesk = (role: ScreenProps["user"]["role"]) => role === "registration" || role === "alo";
@@ -168,99 +169,77 @@ export async function Household({ user, query }: ScreenProps) {
 
 export async function Profile({ user, query }: ScreenProps) {
   const { record, picker } = await choose(query, "S13");
-  if (!record) return picker;
-  const { f, v, t, date, time } = await words();
+  if (!record) return user.role === "supervisor" && screenOnly(query) ? <><PlanMonitor />{picker}</> : picker;
+  const { v, t, date, time } = await words();
   const p = record.person;
-  const open = p.status !== "linked";
-  const today = new Date().toISOString().slice(0, 10);
-  const inTwoWeeks = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
+  const desk = p.status !== "linked" && isDesk(user.role);
   const roles = await getTranslations("roles");
-  const desk = open && isDesk(user.role);
-  const [extra, payments] = await Promise.all([read<HouseholdExtra>("get_household", { id: p.id }), read<Payment[]>("list_payments", { person_id: p.id })]);
+  // The plan is what this page is for, so it opens first; everything else is one press away.
+  const seesHistory = user.role === "supervisor" || isDesk(user.role);
+  const tabs = ["plan", "profile", "documents", ...(seesHistory ? ["history"] : [])];
+  const tab = tabs.includes(query.tab ?? "") ? query.tab! : "plan";
+  const [extra, payments] = await Promise.all([
+    tab === "profile" ? read<HouseholdExtra>("get_household", { id: p.id }) : null,
+    tab === "documents" ? read<Payment[]>("list_payments", { person_id: p.id }) : null,
+  ]);
+  const state = bocwState(p);
   return (
     <>
       {picker}
       <Heading record={record} user={user} screen="S13" />
+      <p className="person-line">
+        {[p.occupation, p.mobile, p.dob && date(p.dob)].filter(Boolean).map((x) => <span key={x}>{x}</span>)}
+        <Chip value={bocwTone(state)} label={v(`bocw_${state}`)} />
+      </p>
       {query.done === "registered" && <p className="notice notice-ok" role="status">{t("registeredDone")}</p>}
       {query.done === "review" && <p className="notice" role="status">{t("registeredReview")}</p>}
       {p.status === "linked" && <p className="notice notice-error">{t("linkedNotice")} <Link href={`/${slugFor("S13")}?id=${p.linked_to}`}>{t("openLinked")}</Link></p>}
       {record.open_cases > 0 && canOpen(user.role, "S14") && <p className="notice"><Link href={`/${slugFor("S14")}`}>{t("openDuplicates")}</Link></p>}
-      <Details record={record} user={user} />
-      <p className="links"><a href={`/print/la-01?id=${p.id}`} target="_blank">{(await getTranslations("la01"))("print")}</a></p>
-      <Bocw record={record} extra={extra} edit={desk ? user.role : undefined} />
+      <nav className="record-tabs" aria-label={t("recordSections")}>
+        {tabs.map((k) => <Link key={k} href={`/${slugFor("S13")}?id=${p.id}${k === "plan" ? "" : `&tab=${k}`}`} aria-current={tab === k ? "page" : undefined} scroll={false}>{k === "history" ? t("history") : t(`tab_${k}`)}</Link>)}
+      </nav>
 
-      <h2>{t("documents")}</h2>
-      <Documents record={record} receive={desk} />
+      {tab === "plan" && <PlanPanel person={p.id} name={p.name_en} user={user} />}
 
-      {payments.length > 0 && (
+      {extra && (
         <>
-          <h2>{t("feeTitle")}</h2>
+          <Details record={record} user={user} />
+          <p className="links"><a href={`/print/la-01?id=${p.id}`} target="_blank">{(await getTranslations("la01"))("print")}</a></p>
+          <Bocw record={record} extra={extra} edit={desk ? user.role : undefined} />
+        </>
+      )}
+
+      {payments && (
+        <>
+          <h2>{t("documents")}</h2>
+          <Documents record={record} receive={desk} />
+          {payments.length > 0 && (
+            <>
+              <h2>{t("feeTitle")}</h2>
+              <ul className="panel rows">
+                {payments.map((x) => <li key={x.id}><span className="mono">{x.ref}</span><span>₹{x.amount} · {v(`fee_${x.mode}`)}</span><span className="mono muted">{x.reference}</span><span className="muted">{time(x.at)} · {x.by_name}</span></li>)}
+              </ul>
+            </>
+          )}
+          <h2>{t("consent")}</h2>
           <ul className="panel rows">
-            {payments.map((x) => <li key={x.id}><span className="mono">{x.ref}</span><span>₹{x.amount} · {v(`fee_${x.mode}`)}</span><span className="mono muted">{x.reference}</span><span className="muted">{time(x.at)} · {x.by_name}</span></li>)}
+            {record.consents.map((c) => <li key={c.purpose}><span>{v(`consent_${c.purpose}`)}</span><Chip value={c.given ? "active" : "rejected"} label={t(c.given ? "given" : "notGiven")} /><span className="muted">{time(c.at)}</span></li>)}
           </ul>
         </>
       )}
 
-      <h2>{t("consent")}</h2>
-      <ul className="panel rows">
-        {record.consents.map((c) => <li key={c.purpose}><span>{v(`consent_${c.purpose}`)}</span><Chip value={c.given ? "active" : "rejected"} label={t(c.given ? "given" : "notGiven")} /><span className="muted">{time(c.at)}</span></li>)}
-      </ul>
-
-      <h2>{t("plan")}</h2>
-      {record.plan.length === 0 ? <p className="panel">{t("noPlan")}</p> : (
-        <div className="table-wrap">
-          <table>
-            <thead><tr>{["goal", "action", "owner", "follow_up", "status"].map((k) => <th key={k}>{f(k)}</th>)}</tr></thead>
-            <tbody>
-              {record.plan.map((i) => (
-                <tr key={i.id}>
-                  <td>{i.goal}</td><td>{i.action}</td><td>{i.owner}</td><td>{date(i.follow_up)}</td>
-                  <td>
-                    <Chip value={i.status} label={v(i.status)} />
-                    {open && i.status === "open" && (
-                      <ActionForm action="complete_plan_item" className="inline"><input type="hidden" name="item_id" value={i.id} /><button className="btn btn-small">{t("markDone")}</button></ActionForm>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {open && (
-        <ActionForm action="add_plan_item" className="panel" reset>
-          <input type="hidden" name="person_id" value={p.id} />
-          <div className="form-grid">
-            {/* Suggestions to pick from; other text can still be typed. */}
-            <Field name="goal" label={f("goal")} required minLength={3} maxLength={200} list="goals" placeholder={t("pickOrType")} autoComplete="off" />
-            <Field name="action" label={f("action")} required minLength={3} maxLength={300} list="actions" placeholder={t("pickOrType")} autoComplete="off" />
-            <Select name="owner" label={f("owner")} required defaultValue={user.nameEn} options={STAFF} />
-            <Field name="follow_up" label={f("follow_up")} type="date" required min={today} defaultValue={inTwoWeeks} />
-          </div>
-          <datalist id="goals">{[1, 2, 3, 4, 5].map((n) => <option key={n} value={v(`goal_${n}`)} />)}</datalist>
-          <datalist id="actions">{[1, 2, 3, 4, 5].map((n) => <option key={n} value={v(`next_${n}`)} />)}</datalist>
-          <div>
-          </div>
-          <button className="btn btn-main">{t("addPlan")}</button>
-        </ActionForm>
-      )}
-
-      {(user.role === "supervisor" || isDesk(user.role)) && (
-        <details className="panel history">
-          <summary><strong>{t("history")}</strong> <span className="muted">· {record.history.length}</span></summary>
-          <ol className="rows">
-
-        {record.history.map((h, i) => (
-          <li key={i} className="event">
-            <strong>{v(`event_${h.action}`)}</strong>
-            <span>{t("doneBy", { name: h.by ?? "—", role: h.role ? roles(`${h.role}.name` as never) : "—" })}</span>
-            <span className="muted">{time(h.at)}</span>
-            {h.reason && <span>{t("reason")}: {h.reason}</span>}
-          </li>
-        ))}
-        {record.history.length === 0 && <li>{t("noHistory")}</li>}
-          </ol>
-        </details>
+      {tab === "history" && (
+        <ol className="panel rows">
+          {record.history.map((h, i) => (
+            <li key={i} className="event">
+              <strong>{v(`event_${h.action}`)}</strong>
+              <span>{t("doneBy", { name: h.by ?? "—", role: h.role ? roles(`${h.role}.name` as never) : "—" })}</span>
+              <span className="muted">{time(h.at)}</span>
+              {h.reason && <span>{t("reason")}: {h.reason}</span>}
+            </li>
+          ))}
+          {record.history.length === 0 && <li>{t("noHistory")}</li>}
+        </ol>
       )}
     </>
   );
