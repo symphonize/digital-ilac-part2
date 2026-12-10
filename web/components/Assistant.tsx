@@ -10,6 +10,7 @@ export type AssistantLabels = Record<string, string>;
 export function Assistant({ labels: l, language, citePath }: { labels: AssistantLabels; language: "en" | "te"; citePath: string }) {
   const [question, setQuestion] = useState("");
   const [answerIn, setAnswerIn] = useState(language);
+  const [slow, setSlow] = useState(false);
   const [events, setEvents] = useState<Event[]>([]);
   const [busy, setBusy] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -21,7 +22,7 @@ export function Assistant({ labels: l, language, citePath }: { labels: Assistant
     setEvents([]);
     setUnavailable(false);
     try {
-      const res = await fetch("/assistant/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question, language: answerIn }) });
+      const res = await fetch("/assistant/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question, language: answerIn, slow }) });
       if (!res.ok || !res.body) throw new Error("unavailable");
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let pending = "";
@@ -63,6 +64,10 @@ export function Assistant({ labels: l, language, citePath }: { labels: Assistant
               <option value="te">తెలుగు</option>
             </select>
           </div>
+          <label className="checks">
+            <input type="checkbox" checked={slow} onChange={(e) => setSlow(e.target.checked)} />{" "}
+            {te ? "నెమ్మది ప్రసారం (డెమో)" : "Slow stream (demo)"}
+          </label>
           <button className="btn btn-main" disabled={busy}>{busy ? l.answering : l.ask}</button>
         </div>
       </form>

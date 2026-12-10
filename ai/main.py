@@ -6,27 +6,48 @@ answer quotes the approved passages. Core work does not depend on this service.
 """
 
 import asyncio
+import base64
 import json
 import math
 import os
 import re
 
+from dotenv import load_dotenv
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+try:
+    import redis.asyncio as aioredis
+except ImportError:
+    aioredis = None
+
+load_dotenv()
+
 app = FastAPI(title="ILAC knowledge assistant", docs_url=None, redoc_url=None, openapi_url=None)
 # One client for every call: setting up a new one costs more than the call itself.
 HTTP = httpx.AsyncClient()
 
-CORE = os.getenv("CORE_API_URL", "http://127.0.0.1:4000").rstrip("/")
+CORE = os.getenv("CORE_API_URL", "http://127.0.0.1:8080").rstrip("/")
+VALKEY_HOST = os.getenv("VALKEY_HOST", "").strip()
+VALKEY_PORT = int(os.getenv("VALKEY_PORT", "6379"))
+CHECK_INTERVAL = max(0.5, float(os.getenv("CHECK_INTERVAL_SECONDS", "4")))
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/models"
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 EMBED_MODEL = os.getenv("GEMINI_EMBED_MODEL", "gemini-embedding-001")
 PACE = float(os.getenv("STREAM_PACE_SECONDS", "0.3"))
 # Slow release leaves time to change access or withdraw a source while an answer is arriving.
 SLOW_PACE = float(os.getenv("SLOW_PACE_SECONDS", "12"))
+
+
+def _jwt_sub(token: str) -> str:
+    try:
+        payload = token.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        return str(json.loads(base64.urlsafe_b64decode(payload)).get("sub") or "")
+    except Exception:
+        return ""
 
 # Source text is data. Sentences that try to give orders are left out of the answer and recorded.
 INSTRUCTION = re.compile(
@@ -191,25 +212,118 @@ async def ask(q: Question, core: Core = Depends(core_for)):
 
     route = "exact" if passages[0]["exact"] else "search"
 
+    async def check_pdp() -> dict:
+        try:
+            return await core.call("assistant_check", {"run_id": found["run_id"]})
+        except Exception:
+            # Annexure D.5 fail-closed: if the policy service is unreachable, suspend and deny.
+            return {"ok": False, "reason": "not_permitted"}
+
     async def stream():
-        # Sources are sent one by one with the text that uses them, never ahead of the permission check.
-        yield line({"type": "start", "route": route, "mode": mode, "draft": drafting})
-        for warning in warnings:
-            yield line(warning)
-        cited: set[int] = set()
-        for part in parts:
-            # Permission, the switch and every source are checked again before each part is released.
-            state = await core.call("assistant_check", {"run_id": found["run_id"]})
-            if not state["ok"]:
-                yield line({"type": "withheld", "reason": state["reason"], "reference": state.get("reference")})
-                break
-            if part["citation"] not in cited:
-                cited.add(part["citation"])
-                yield line({"type": "citation", **citation(passages[part["citation"] - 1], part["citation"])})
-            yield line({"type": "part", **part})
-            await asyncio.sleep(SLOW_PACE if q.slow else PACE)
-        else:
-            yield line({"type": "referral", "route_en": passages[0]["route_en"], "route_te": passages[0].get("route_te")})
-        yield line({"type": "end"})
+        stop_event = asyncio.Event()
+        revoked_info: dict = {}
+        redis_client = None
+        pubsub = None
+        watcher_task = None
+        token = getattr(core, "token", None)
+
+        if aioredis is not None and VALKEY_HOST and token:
+            try:
+                channels = {"revocation:ai:global"}
+                uid = _jwt_sub(token)
+                if uid:
+                    channels.add(f"revocation:user:{uid}")
+                for p in passages:
+                    for key in ("id", "document_id"):
+                        if p.get(key):
+                            channels.add(f"revocation:source:{p[key]}")
+                redis_client = aioredis.Redis(host=VALKEY_HOST, port=VALKEY_PORT, decode_responses=True)
+                pubsub = redis_client.pubsub()
+                await pubsub.subscribe(*sorted(channels))
+
+                async def watch_revocations():
+                    try:
+                        while not stop_event.is_set():
+                            msg = await pubsub.get_message(ignore_subscribe_messages=True, timeout=0.5)
+                            if msg and msg.get("data"):
+                                try:
+                                    ev = json.loads(msg["data"])
+                                except Exception:
+                                    ev = {}
+                                raw_reason = ev.get("reason") or "access_revoked"
+                                if raw_reason not in ("access_revoked", "source_changed", "switched_off", "not_permitted"):
+                                    raw_reason = "access_revoked"
+                                revoked_info["reason"] = raw_reason
+                                revoked_info["reference"] = ev.get("auditReference")
+                                stop_event.set()
+                                break
+                            await asyncio.sleep(0.05)
+                    except asyncio.CancelledError:
+                        pass
+                    except Exception:
+                        pass
+
+                watcher_task = asyncio.create_task(watch_revocations())
+            except Exception:
+                pass
+
+        try:
+            # Sources are sent one by one with the text that uses them, never ahead of the permission check.
+            yield line({"type": "start", "route": route, "mode": mode, "draft": drafting})
+            for warning in warnings:
+                yield line(warning)
+            cited: set[int] = set()
+            aborted = False
+            for part in parts:
+                if stop_event.is_set():
+                    yield line({"type": "withheld", "reason": revoked_info.get("reason", "access_revoked"), "reference": revoked_info.get("reference")})
+                    aborted = True
+                    break
+                # Permission, the switch and every source are checked again before each part is released.
+                state = await check_pdp()
+                if not state.get("ok"):
+                    yield line({"type": "withheld", "reason": state.get("reason", "not_permitted"), "reference": state.get("reference")})
+                    aborted = True
+                    break
+                if part["citation"] not in cited:
+                    cited.add(part["citation"])
+                    yield line({"type": "citation", **citation(passages[part["citation"] - 1], part["citation"])})
+                yield line({"type": "part", **part})
+
+                remaining = SLOW_PACE if q.slow else PACE
+                while remaining > 0:
+                    slice_s = min(remaining, CHECK_INTERVAL)
+                    try:
+                        await asyncio.wait_for(stop_event.wait(), timeout=slice_s)
+                        yield line({"type": "withheld", "reason": revoked_info.get("reason", "access_revoked"), "reference": revoked_info.get("reference")})
+                        aborted = True
+                        break
+                    except asyncio.TimeoutError:
+                        remaining -= slice_s
+                        if remaining > 0:
+                            mid_state = await check_pdp()
+                            if not mid_state.get("ok"):
+                                yield line({"type": "withheld", "reason": mid_state.get("reason", "not_permitted"), "reference": mid_state.get("reference")})
+                                aborted = True
+                                break
+                if aborted:
+                    break
+            else:
+                yield line({"type": "referral", "route_en": passages[0]["route_en"], "route_te": passages[0].get("route_te")})
+            yield line({"type": "end"})
+        finally:
+            stop_event.set()
+            if watcher_task is not None:
+                watcher_task.cancel()
+            if pubsub is not None:
+                try:
+                    await pubsub.close()
+                except Exception:
+                    pass
+            if redis_client is not None:
+                try:
+                    await redis_client.aclose()
+                except Exception:
+                    pass
 
     return StreamingResponse(stream(), media_type="application/x-ndjson", headers={"cache-control": "no-store"})
