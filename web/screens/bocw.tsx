@@ -13,6 +13,7 @@ import { CHOICES, choiceText, fieldText, yearsFor, type Application, type Applic
 import { slugFor } from "@/lib/pages";
 import type { Role } from "@/lib/roles";
 import { Figures } from "./figures";
+import { ProvisionalIntake } from "./provisional-intake";
 import { Decision, ReviewChecks } from "./review";
 import type { ConfigVersion, Record360, ScreenProps } from "./types";
 import { Chip, Field, words } from "./ui";
@@ -39,15 +40,28 @@ export async function BocwRegister({ user, query }: ScreenProps) {
   // Either officer may start from a worker's record.
   const record = query.person && (user.role === "registration" || user.role === "alo") ? await read<Record360 | null>("get_person", { id: query.person }) : null;
   const p = record?.person;
+  const provisional = !p && query.mode === "provisional";
   const rule = p ? null : (await read<ConfigVersion[]>("list_config")).find((c) => c.key === "intake" && c.status === "active");
   const te = (await getLocale()) === "te";
   const extra = (rule?.value.extra ?? []).map((e) => ({ name: `extra_${e.key}`, label: te ? e.label_te : e.label_en, required: e.required }));
   const initial: Record<string, string> = p ? { name: p.name_en, gender: p.gender ?? "", dob: p.dob ?? "", phone: p.mobile ?? "", door: p.address ?? "", ...(CHOICES.trade.includes(p.occupation as never) ? { trade: p.occupation! } : {}) } : {};
   return (
     <>
-      {p && <p className="notice">{l.forWorker} <strong>{p.name_en}</strong> ({p.ref})</p>}
-      <p className="muted">{l.newIntro}</p>
-      <BocwForm pages={checkPages()} key={p?.id ?? "new"} labels={l} kind="new" personId={p?.id} initial={initial} family={[]} extra={extra} />
+      {!p && (
+        <div className="tabs">
+          <Link href={page("S44")} aria-current={provisional ? undefined : "page"}>{l.tabForm27}</Link>
+          <Link href={page("S44", "?mode=provisional")} aria-current={provisional ? "page" : undefined}>{l.tabProvisional}</Link>
+        </div>
+      )}
+      {provisional ? (
+        <ProvisionalIntake rule={rule ?? undefined} labels={l} />
+      ) : (
+        <>
+          {p && <p className="notice">{l.forWorker} <strong>{p.name_en}</strong> ({p.ref})</p>}
+          <p className="muted">{l.newIntro}</p>
+          <BocwForm pages={checkPages()} key={p?.id ?? "new"} labels={l} kind="new" personId={p?.id} initial={initial} family={[]} extra={extra} />
+        </>
+      )}
     </>
   );
 }

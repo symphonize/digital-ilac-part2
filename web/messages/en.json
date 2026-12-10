@@ -2402,7 +2402,21 @@
     "ready_registered": "Already registered",
     "ready_rejected": "Rejected earlier",
     "dupAgain": "Register again",
-    "dupAgainNow": "Registering again on {ref}. Correct what was rejected and continue."
+    "dupAgainNow": "Registering again on {ref}. Correct what was rejected and continue.",
+    "tabForm27": "BOCW Registration (Form XXVII)",
+    "tabProvisional": "Provisional Intake (LA-01 — Without Aadhaar)",
+    "provIntro": "Register a construction or migrant worker provisionally without Aadhaar (Form LA-01). Aadhaar and pending proofs can be seeded later; the record enters Provisional status (or Duplicate review if a similar worker exists) and honours active S05 intake rules.",
+    "provRuleNote": "Active intake rules: version {version} (duplicate threshold {threshold}%). Fields marked * are required.",
+    "provLa01Title": "LA-01 Provisional & Consent Details",
+    "provMissing": "Pending / missing documents note",
+    "provMissingPlaceholder": "Aadhaar not available yet — provisional intake without Aadhaar",
+    "provServiceNeeds": "Immediate service or welfare needs",
+    "provLawfulBasis": "DPDP lawful basis / notice reference",
+    "provPreferredLang": "Preferred language",
+    "provDocsTitle": "Documents on hand (all optional for provisional intake)",
+    "provConsentTitle": "DPDP Consent (Required)",
+    "provConsentHint": "Confirm the worker's verbal or signed consent was obtained before saving the record.",
+    "provSubmit": "Register provisional worker (LA-01)"
   },
   "public": {
     "home": {
