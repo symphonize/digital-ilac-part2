@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { coreApiUrl } from "../lib/core-api";
+import { coreApiUrl, resolveCoreApiBase } from "../lib/core-api";
 
 test("coreApiUrl joins paths safely across localhost, trailing slashes, and internal prefixes", () => {
   assert.equal(coreApiUrl("/me", "http://localhost:4000"), "http://localhost:4000/me");
@@ -18,5 +18,12 @@ test("coreApiUrl throws when CORE_API_URL is missing or empty", () => {
   } finally {
     if (prev !== undefined) process.env.CORE_API_URL = prev;
   }
+});
+
+test("resolveCoreApiBase routes to Express by default and Java Spring Boot only when useJava is true", () => {
+  const env = { CORE_API_URL: "http://localhost:4000", JAVA_CORE_API_URL: "http://localhost:8080" };
+  assert.equal(resolveCoreApiBase(false, env), "http://localhost:4000");
+  assert.equal(resolveCoreApiBase(true, env), "http://localhost:8080");
+  assert.equal(resolveCoreApiBase(true, { CORE_API_URL: "http://localhost:4000" }), "http://127.0.0.1:8080");
 });
 

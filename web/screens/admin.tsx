@@ -3,7 +3,7 @@ import { execSync } from "node:child_process";
 import { getLocale } from "next-intl/server";
 import { ActionForm } from "@/components/ActionForm";
 import { read } from "@/lib/api";
-import { coreApiUrl } from "@/lib/core-api";
+import { resolveCoreApiUrl } from "@/lib/core-api-server";
 import { ROLE_LIST } from "@/lib/roles";
 import { Figures } from "./figures";
 import { SecurityEvents } from "./knowledge";
@@ -84,7 +84,7 @@ function build() {
 }
 
 export async function Recovery() {
-  const [status, core, service, { f, t, time }] = await Promise.all([read<RecoveryStatus>("recovery_status"), health(coreApiUrl("/health")), assistantHealth(), words()]);
+  const [status, core, service, { f, t, time }] = await Promise.all([read<RecoveryStatus>("recovery_status"), health(await resolveCoreApiUrl("/health")), assistantHealth(), words()]);
   const latest = status.runs[0];
   const rows = (name: string) => latest?.tables.find((x) => x.table === name);
   return (

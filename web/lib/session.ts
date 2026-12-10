@@ -1,7 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { coreApiUrl } from "./core-api";
+import { resolveCoreApiUrl } from "./core-api-server";
 import { isRole, type Role } from "./roles";
 import { configured, supabase } from "./supabase";
 
@@ -13,7 +13,7 @@ export const requireUser = cache(async (): Promise<User> => {
   // The Core API verifies the token, so it is not checked separately here.
   const { data: { session } } = await (await supabase()).auth.getSession();
   if (!session) redirect("/signin");
-  const res = await fetch(coreApiUrl("/me"), {
+  const res = await fetch(await resolveCoreApiUrl("/me"), {
     headers: { authorization: `Bearer ${session.access_token}` },
     cache: "no-store",
   });
