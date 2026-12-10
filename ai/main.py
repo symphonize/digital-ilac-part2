@@ -288,6 +288,13 @@ async def ask(q: Question, core: Core = Depends(core_for)):
             except Exception:
                 pass
 
+        def withhold_event(trigger: str, reason: str, reference: str | None) -> str:
+            print(
+                f"[DEM-07][PEP] STREAM_WITHHELD run_id={found['run_id']} trigger={trigger} reason={reason} reference={reference or '-'}",
+                flush=True,
+            )
+            return line({"type": "withheld", "reason": reason, "reference": reference})
+
         try:
             # Sources are sent one by one with the text that uses them, never ahead of the permission check.
             yield line({"type": "start", "route": route, "mode": mode, "draft": drafting})
@@ -297,13 +304,13 @@ async def ask(q: Question, core: Core = Depends(core_for)):
             aborted = False
             for part in parts:
                 if stop_event.is_set():
-                    yield line({"type": "withheld", "reason": revoked_info.get("reason", "access_revoked"), "reference": revoked_info.get("reference")})
+                    yield withhold_event("valkey_pubsub", revoked_info.get("reason", "access_revoked"), revoked_info.get("reference"))
                     aborted = True
                     break
                 # Permission, the switch and every source are checked again before each part is released.
                 state = await check_pdp()
                 if not state.get("ok"):
-                    yield line({"type": "withheld", "reason": state.get("reason", "not_permitted"), "reference": state.get("reference")})
+                    yield withhold_event("pdp_check", state.get("reason", "not_permitted"), state.get("reference"))
                     aborted = True
                     break
                 if part["citation"] not in cited:
@@ -316,7 +323,7 @@ async def ask(q: Question, core: Core = Depends(core_for)):
                     slice_s = min(remaining, CHECK_INTERVAL)
                     try:
                         await asyncio.wait_for(stop_event.wait(), timeout=slice_s)
-                        yield line({"type": "withheld", "reason": revoked_info.get("reason", "access_revoked"), "reference": revoked_info.get("reference")})
+                        yield withhold_event("valkey_pubsub", revoked_info.get("reason", "access_revoked"), revoked_info.get("reference"))
                         aborted = True
                         break
                     except asyncio.TimeoutError:
@@ -324,7 +331,7 @@ async def ask(q: Question, core: Core = Depends(core_for)):
                         if remaining > 0:
                             mid_state = await check_pdp()
                             if not mid_state.get("ok"):
-                                yield line({"type": "withheld", "reason": mid_state.get("reason", "not_permitted"), "reference": mid_state.get("reference")})
+                                yield withhold_event("pdp_poll", mid_state.get("reason", "not_permitted"), mid_state.get("reference"))
                                 aborted = True
                                 break
                 if aborted:
