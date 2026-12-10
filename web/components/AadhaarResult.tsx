@@ -15,12 +15,28 @@ type Props = {
   /** The reason already given for going on past the records that look alike. */
   reason: string;
   onDifferent: (reason: string) => void;
+  /** The officer is registering a rejected worker again, on the record they already have. */
+  again: boolean;
+  onAgain: (person: string) => void;
 };
 
 const day = (v: string | null) => (v ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(new Date(v)) : "—");
 const masked = (v: string) => (v ? `XXXXXX${v.slice(-4)}` : "—");
 
-export function AadhaarResult({ check, labels: l, pages, entered, reason, onDifferent }: Props) {
+export function AadhaarResult({ check, labels: l, pages, entered, reason, onDifferent, again, onAgain }: Props) {
+  // The only record that looks alike is the worker's own, whose application was turned down.
+  const own = check.result === "possible" && check.rejected && check.found.every((m) => m.name_match === "same" && m.same_dob && m.same_mobile) ? check.found[0] : null;
+  if (own && check.result === "possible" && check.rejected)
+    return (
+      <div className="dup dup-stop" role="alert">
+        <p><XCircle aria-hidden="true" /> <strong>{l.dupRejected.replace("{no}", check.rejected.application_no)}</strong></p>
+        <p>{check.rejected.remarks}</p>
+        <div className="buttons">
+          {again ? <p className="notice notice-ok" role="status">{l.dupAgainNow.replace("{ref}", own.ref)}</p> : <button type="button" className="btn btn-main" onClick={() => onAgain(own.person_id)}>{l.dupAgain}</button>}
+          <Link className="btn" href={`/${pages.record}?id=${own.person_id}`}>{l.dupOpenRecord}</Link>
+        </div>
+      </div>
+    );
   if (check.result === "none")
     return (
       <div className="dup dup-ok" role="status">

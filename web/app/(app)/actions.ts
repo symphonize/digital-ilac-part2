@@ -11,7 +11,7 @@ const WRITES = new Set([
   "request_correction", "decide_correction", "add_worksite", "resolve_field_conflict", "propose_field_config",
   "submit_service_request", "create_referral", "department_action", "resubmit_referral", "record_manual_route",
   "escalate_referral", "assign_follow_up", "request_closure", "verify_closure", "reopen_referral", "propose_referral_config",
-  "attach_document", "read_notifications", "save_baseline", "propose_milestone_config", "propose_report_config", "open_case", "save_case_plan", "save_case_intake", "record_session", "review_case_plan", "request_counselling", "add_counselling_file", "update_member", "note_duplicate", "save_mentor", "propose_closure_config", "desk_appointment", "save_scholarship", "reschedule_milestone", "report_wrong_match", "verify_readiness", "save_requisition", "verify_requisition", "review_requisition", "verify_outcome", "save_assessment", "save_education_plan", "reschedule_appointment", "submit_outcome", "add_case_note",
+  "attach_document", "read_notifications", "save_baseline", "propose_milestone_config", "propose_report_config", "open_case", "save_case_plan", "save_case_intake", "record_session", "review_case_plan", "request_counselling", "add_counselling_file", "save_plan", "save_action", "review_plan", "link_action", "drop_action", "escalate_action", "reassign_coordinator", "close_plan", "worker_member", "update_member", "note_duplicate", "save_mentor", "propose_closure_config", "desk_appointment", "save_scholarship", "reschedule_milestone", "report_wrong_match", "verify_readiness", "save_requisition", "verify_requisition", "review_requisition", "verify_outcome", "save_assessment", "save_education_plan", "reschedule_appointment", "submit_outcome", "add_case_note",
   "add_case_referral", "update_case_referral", "add_milestone", "record_milestone", "close_case", "add_appointment", "set_appointment",
   "save_source", "publish_source", "withdraw_source", "set_ai", "set_account",
   "add_employer", "add_vacancy", "set_vacancy", "add_event", "register_for_event", "record_offer", "offer_step", "respond_offer",
@@ -32,6 +32,7 @@ export async function submit(form: FormData): Promise<Failure | { ok: true }> {
   if (name === "set_ai") args.tools = form.getAll("tools");
   if (name === "create_trip") args.passengers = form.getAll("passengers");
   if (name === "propose_closure_config") args.roles = form.getAll("roles");
+  if (name === "save_plan") args.needs = form.getAll("needs");
   if (name === "save_mentor") Object.assign(args, { expertise: form.getAll("expertise"), days: form.getAll("days") });
   if (name === "save_scholarship") Object.assign(args, { documents_needed: form.getAll("documents_needed"), documents_received: form.getAll("documents_received") });
   if (name === "record_departure") args.boarded = form.getAll("boarded");
@@ -70,6 +71,7 @@ export async function submit(form: FormData): Promise<Failure | { ok: true }> {
   if (name === "submit_bocw" || name === "renew_registration") redirect(`/${slugFor("S45")}?id=${encodeURIComponent(result.data.id!)}&done=sent`);
   if (name === "file_grievance") redirect(`/${slugFor("S55")}?id=${encodeURIComponent(result.data.id!)}`);
   if (name === "create_referral") redirect(`/${slugFor("S19")}?id=${encodeURIComponent(result.data.id!)}`);
+  if (name === "worker_member") redirect(`/${slugFor("S28")}?view=new&q=${encodeURIComponent((result.data as { ref?: string }).ref!)}`);
   if (name === "open_case") redirect(`/${slugFor("S29")}?id=${encodeURIComponent(result.data.id!)}`);
   return { ok: true };
 }

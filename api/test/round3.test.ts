@@ -45,9 +45,9 @@ test("the person named as responsible completes a follow-up; others cannot", asy
   await call(REG, "add_plan_item", { person_id: a, goal: "Skilled work", action: "Join a mela", owner: "Fac", follow_up: day(7) });
   const item = (await call(REG, "get_person", { id: a })).plan[0].id;
   await t.db.exec(`update plan_items set owner = 'Sup' where id = '${item}'`);
-  await no(call(FAC, "complete_plan_item", { item_id: item }), /not_permitted/);
+  await no(call(FAC, "complete_plan_item", { item_id: item, outcome: "Joined the mela", evidence: "Token 4", completed_on: day(0) }), /not_permitted/);
   await t.db.exec(`update plan_items set owner = 'Fac' where id = '${item}'`);
-  await call(FAC, "complete_plan_item", { item_id: item });
+  await call(FAC, "complete_plan_item", { item_id: item, outcome: "Joined the mela", evidence: "Token 4", completed_on: day(0) });
   assert.equal((await call<any[]>(FAC, "list_follow_ups")).length, 0);
 });
 

@@ -15,7 +15,8 @@ function fingerprint(rows: object[]) {
 
 export async function rehearse(target: PGlite, exportTable: (table: string) => Promise<Record<string, unknown>[]>): Promise<TableResult[]> {
   const { rows: tables } = await target.query<{ table_name: string }>(
-    "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by table_name");
+    // bocw_key is the secret behind the Aadhaar matching codes. It is kept out of exports and must be backed up with the other secrets.
+    "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' and table_name <> 'bocw_key' order by table_name");
   const exported = new Map<string, Record<string, unknown>[]>();
   for (const { table_name } of tables) exported.set(table_name, await exportTable(table_name));
   // Replica mode loads rows as they were, without re-running triggers or foreign key checks.

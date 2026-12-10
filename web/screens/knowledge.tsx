@@ -126,7 +126,7 @@ async function Cited({ id }: { id: string }) {
   );
 }
 
-const LABELS = ["question", "answerIn", "ask", "answering", "unavailable", "blocked", "unsupported", "createReferral", "warning", "answer", "draft", "draftNote", "routeExact", "routeSearch", "composed", "quoted", "referTo", "sources", "openSource", "version", "section", "effective", "expires",
+const LABELS = ["slowAnswer", "question", "answerIn", "ask", "answering", "unavailable", "blocked", "unsupported", "createReferral", "warning", "answer", "draft", "draftNote", "routeExact", "routeSearch", "composed", "quoted", "referTo", "sources", "openSource", "version", "section", "effective", "expires",
   "stop_switched_off", "stop_not_permitted", "stop_access_revoked", "stop_source_changed"];
 
 export async function KnowledgeAssistant({ query }: ScreenProps) {
