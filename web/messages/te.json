@@ -2416,7 +2416,12 @@
     "provDocsTitle": "ప్రస్తుతం ఉన్న పత్రాలు (తాత్కాలిక నమోదుకు ఏవీ తప్పనిసరి కాదు)",
     "provConsentTitle": "DPDP సమ్మతి (తప్పనిసరి)",
     "provConsentHint": "రికార్డు సేవ్ చేసే ముందు కార్మికుడి మౌఖిక లేదా సంతకం చేసిన సమ్మతి తీసుకున్నట్లు నిర్ధారించండి.",
-    "provSubmit": "తాత్కాలిక కార్మికుడిని నమోదు చేయండి (LA-01)"
+    "provSubmit": "తాత్కాలిక కార్మికుడిని నమోదు చేయండి (LA-01)",
+    "dpdpTitle": "DPDP మరియు ఆధార్ సమ్మతి",
+    "dpdpConsentEn": "Under the Digital Personal Data Protection Act, 2023 (Section 6) and the Aadhaar Act, I voluntarily give informed consent for APBOCWWB and ILAC to collect, verify (including Aadhaar deduplication), and store my personal, family, bank, and workplace details for worker registration and welfare scheme delivery.",
+    "dpdpConsentTe": "డిజిటల్ వ్యక్తిగత డేటా రక్షణ చట్టం, 2023 (సెక్షన్ 6) మరియు ఆధార్ చట్టం ప్రకారం, కార్మిక నమోదు మరియు సంక్షేమ పథకాల కోసం నా వ్యక్తిగత, కుటుంబ, బ్యాంకు, పని ప్రదేశ వివరాలు మరియు ఆధార్ తనిఖీని APBOCWWB మరియు ILAC సేకరించి భద్రపరచడానికి నేను స్వచ్ఛందంగా నా సమ్మతిని ఇస్తున్నాను.",
+    "dpdpConsentAccept": "నమోదు మరియు సేవా రికార్డుల కోసం కార్మికుడు DPDP మరియు ఆధార్ సమ్మతి ఇచ్చారు",
+    "dpdpNoticesAccept": "SMS / నోటీసులు మరియు పునరుద్ధరణ రిమైండర్లు పొందడానికి సమ్మతి"
   },
   "public": {
     "home": {

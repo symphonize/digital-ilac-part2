@@ -180,7 +180,7 @@ function Application({ labels: l, kind, applicationId, personId, pages, offline,
     for (const k of kinds) if (files[k]) { data.set(`file_${k}`, files[k]!.data); data.set(`name_${k}`, files[k]!.name); }
     if (offline) {
       data.delete("_action");
-      data.set("cash_receipt", receipt.trim()); data.set("years", chosenYears); data.set("declaration_accepted", "true"); data.delete("payment_mode");
+      data.set("cash_receipt", receipt.trim()); data.set("years", chosenYears); data.set("declaration_accepted", "true"); data.set("consent_registration", "true"); data.delete("payment_mode");
       void offline(Object.fromEntries([...data].filter((e): e is [string, string] => typeof e[1] === "string"))).catch(() => setError(errors.server_error));
       return;
     }
@@ -378,6 +378,13 @@ function Application({ labels: l, kind, applicationId, personId, pages, offline,
             <p lang="en">{l.declarationEn}</p>
             <p lang="te">{l.declarationTe}</p>
             <label className="check-line"><input type="checkbox" name="declaration_accepted" value="true" required /> {l.declarationAccept} *</label>
+          </section>
+          <section className="panel declaration">
+            <h2>{l.dpdpTitle}</h2>
+            <p lang="en">{l.dpdpConsentEn}</p>
+            <p lang="te">{l.dpdpConsentTe}</p>
+            <label className="check-line"><input type="checkbox" name="consent_registration" value="true" required /> {l.dpdpConsentAccept} *</label>
+            <label className="check-line"><input type="checkbox" name="consent_notices" value="true" /> {l.dpdpNoticesAccept}</label>
           </section>
           <div className="form-actions">
             {payable && <label className="field years"><span>{f.years}</span><select name="years" className="input" value={chosenYears} onChange={(e) => setYears(e.target.value)}>{allowed.map((n) => <option key={n} value={n}>{n} — ₹{fee(n)}</option>)}</select></label>}

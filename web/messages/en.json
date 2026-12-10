@@ -2416,7 +2416,12 @@
     "provDocsTitle": "Documents on hand (all optional for provisional intake)",
     "provConsentTitle": "DPDP Consent (Required)",
     "provConsentHint": "Confirm the worker's verbal or signed consent was obtained before saving the record.",
-    "provSubmit": "Register provisional worker (LA-01)"
+    "provSubmit": "Register provisional worker (LA-01)",
+    "dpdpTitle": "DPDP & Aadhaar Consent",
+    "dpdpConsentEn": "Under the Digital Personal Data Protection Act, 2023 (Section 6) and the Aadhaar Act, I voluntarily give informed consent for APBOCWWB and ILAC to collect, verify (including Aadhaar deduplication), and store my personal, family, bank, and workplace details for worker registration and welfare scheme delivery.",
+    "dpdpConsentTe": "డిజిటల్ వ్యక్తిగత డేటా రక్షణ చట్టం, 2023 (సెక్షన్ 6) మరియు ఆధార్ చట్టం ప్రకారం, కార్మిక నమోదు మరియు సంక్షేమ పథకాల కోసం నా వ్యక్తిగత, కుటుంబ, బ్యాంకు, పని ప్రదేశ వివరాలు మరియు ఆధార్ తనిఖీని APBOCWWB మరియు ILAC సేకరించి భద్రపరచడానికి నేను స్వచ్ఛందంగా నా సమ్మతిని ఇస్తున్నాను.",
+    "dpdpConsentAccept": "The worker gives DPDP & Aadhaar consent for registration and service records",
+    "dpdpNoticesAccept": "Consent to receive SMS / notices and renewal reminders"
   },
   "public": {
     "home": {
