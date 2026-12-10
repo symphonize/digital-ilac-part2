@@ -4,10 +4,11 @@ import { getLocale } from "next-intl/server";
 import { ActionForm } from "@/components/ActionForm";
 import { Assistant } from "@/components/Assistant";
 import { call, read } from "@/lib/api";
+import { CHOICES } from "@/lib/bocw-form";
 import { slugFor } from "@/lib/pages";
 import { ROLE_LIST } from "@/lib/roles";
 import type { Passage, SecurityEvent, Source, ScreenProps } from "./types";
-import { Chip, Field, words } from "./ui";
+import { Chip, Field, Select, words } from "./ui";
 
 const AUDIENCE = ROLE_LIST.filter((r) => ["facilitation", "publisher", "supervisor", "counsellor", "restricted"].includes(r));
 const asLines = (passages: Source["versions"][number]["passages"]) => passages.map((p) => [p.section, p.body_en, p.body_te].filter(Boolean).join(" | ")).join("\n");
@@ -40,11 +41,17 @@ export async function Library() {
                 <h2>{name({ name_en: d.title_en, name_te: d.title_te })}</h2>
                 <Chip value={d.status === "published" ? "verified" : d.status === "withdrawn" ? "rejected" : "pending"} label={v(`source_${d.status}`)} />
               </div>
-              <p className="muted"><span className="mono">{d.reference}</span> · {t("route")}: {d.route_en} · {t("audience")}: {d.audience.map((r) => v(`role_${r}`)).join(", ")}{d.centre_code && ` · ${f("centre")} ${d.centre_code}`}</p>
+              <p className="muted"><span className="mono">{d.reference}</span> · {t("route")}: {d.route_en} · {t("audience")}: {d.audience.map((r) => v(`role_${r}`)).join(", ")}{d.centre_code && ` · ${f("centre")} ${d.centre_code}`}{d.district && ` · ${f("district")}: ${d.district}`}</p>
               {d.withdrawn_reason && <p className="notice notice-error">{t("withdrawnBecause")} {d.withdrawn_reason}</p>}
               {d.versions.map((x) => (
                 <details key={x.id}>
-                  <summary className="link-button">{t("version")} {x.version} · {v(`ver_${x.status}`)} · {t("effective")} {date(x.effective_date)} · {x.by_name} · {time(x.created_at)}</summary>
+                  <summary className="link-button">
+                    {t("version")} {x.version} · {v(`ver_${x.status}`)} · {t("effective")} {date(x.effective_date)}
+                    {x.valid_until && ` · ${t("validUntil", { date: date(x.valid_until) })}`}
+                    {x.status === "published" && x.effective_date > today && ` · ${t("sourceScheduled")}`}
+                    {x.status === "published" && x.valid_until && x.valid_until < today && ` · ${t("sourceExpired")}`}
+                    {" · "}{x.by_name} · {time(x.created_at)}
+                  </summary>
                   <p className="muted">{x.change_note}</p>
                   <ul className="rows">{x.passages.map((p) => <li key={p.id} className="event"><strong>{t("section")} {p.section}</strong><span>{p.body_en}</span>{p.body_te && <span lang="te">{p.body_te}</span>}</li>)}</ul>
                 </details>
@@ -62,6 +69,7 @@ export async function Library() {
                     <input type="hidden" name="document_id" value={d.id} />
                     <div className="form-grid">
                       <Field name="effective_date" id={`eff-${d.id}`} label={t("effectiveDate")} type="date" required defaultValue={today} />
+                      <Field name="valid_until" id={`exp-${d.id}`} label={t("validUntilDate")} type="date" defaultValue={latest.valid_until ?? ""} />
                       <Field name="change_note" id={`note-${d.id}`} label={t("changeNote")} required minLength={5} maxLength={300} wide />
                       <PassageLines id={`passages-${d.id}`} defaultValue={asLines(latest.passages)} />
                     </div>
@@ -88,6 +96,8 @@ export async function Library() {
           <Field name="title_te" label={t("titleTe")} maxLength={200} lang="te" />
           <Field name="route_en" label={t("route")} required minLength={3} maxLength={200} />
           <Field name="effective_date" label={t("effectiveDate")} type="date" required defaultValue={today} />
+          <Field name="valid_until" id="source-valid-until" label={t("validUntilDate")} type="date" />
+          <Select name="district" id="source-district" label={t("districtScope")} blank options={CHOICES.district.map((dist) => [dist, dist])} />
           <Field name="change_note" label={t("changeNote")} required minLength={5} maxLength={300} wide />
           <PassageLines id="source-passages" />
         </div>
@@ -110,13 +120,13 @@ async function Cited({ id }: { id: string }) {
   return (
     <section className="panel cited">
       <div className="card-head"><h2>{name({ name_en: p.title_en, name_te: p.title_te })}</h2>{p.superseded && <Chip value="review" label={t("supersededBy", { n: p.current_version })} />}</div>
-      <p className="muted"><span className="mono">{p.reference}</span> · {t("version")} {p.version} · {t("section")} {p.section} · {t("effective")} {date(p.effective_date)}</p>
+      <p className="muted"><span className="mono">{p.reference}</span> · {t("version")} {p.version} · {t("section")} {p.section} · {t("effective")} {date(p.effective_date)}{p.valid_until && ` · ${t("validUntil", { date: date(p.valid_until) })}`}{p.district && ` · ${p.district}`}</p>
       <p>{(locale === "te" && p.body_te) || p.body_en}</p>
     </section>
   );
 }
 
-const LABELS = ["question", "answerIn", "ask", "answering", "unavailable", "blocked", "unsupported", "createReferral", "warning", "answer", "draft", "draftNote", "routeExact", "routeSearch", "composed", "quoted", "referTo", "sources", "openSource", "version", "section", "effective",
+const LABELS = ["question", "answerIn", "ask", "answering", "unavailable", "blocked", "unsupported", "createReferral", "warning", "answer", "draft", "draftNote", "routeExact", "routeSearch", "composed", "quoted", "referTo", "sources", "openSource", "version", "section", "effective", "expires",
   "stop_switched_off", "stop_not_permitted", "stop_access_revoked", "stop_source_changed"];
 
 export async function KnowledgeAssistant({ query }: ScreenProps) {
@@ -127,7 +137,7 @@ export async function KnowledgeAssistant({ query }: ScreenProps) {
       {query.cite && <Cited id={query.cite} />}
       {!status.enabled ? <p className="notice">{t("stop_switched_off")}</p>
         : !status.allowed ? <p className="notice notice-error">{t("stop_not_permitted")}</p>
-        : <Assistant labels={labels} language={locale === "te" ? "te" : "en"} citePath={`/${slugFor("S09")}`} />}
+          : <Assistant labels={labels} language={locale === "te" ? "te" : "en"} citePath={`/${slugFor("S09")}`} />}
     </>
   );
 }

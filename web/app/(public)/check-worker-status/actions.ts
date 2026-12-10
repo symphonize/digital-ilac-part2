@@ -1,7 +1,7 @@
 "use server";
 import { cookies } from "next/headers";
 import { codeMatches, CODE_SECONDS, newCode } from "@/lib/code";
-import { coreApiUrl } from "@/lib/core-api";
+import { resolveCoreApiUrl } from "@/lib/core-api-server";
 import { cookieOptions } from "@/lib/supabase";
 
 export type Status = { status: "registered" | "pending" | "returned" | "rejected"; application_no?: string; applied_on?: string | null; name: string; reg_no: string; aadhaar: string | null; father: string | null; trade: string | null; reg_date: string | null; valid_until: string | null; district: string | null; office: string | null };
@@ -23,7 +23,7 @@ export async function checkStatus(by: string, value: string, captcha: string): P
   store.delete(COOKIE); // each captcha is used once
   if (process.env.QUICK_SIGNIN_PASSWORD && !codeMatches(sealed, "captcha", captcha.trim())) return { problem: "captchaWrong" };
   try {
-    const res = await fetch(coreApiUrl("/public/bocw-status"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ by, value: value.trim() }), cache: "no-store" });
+    const res = await fetch(await resolveCoreApiUrl("/public/bocw-status"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ by, value: value.trim() }), cache: "no-store" });
     if (res.status === 429) return { problem: "tooMany" };
     if (!res.ok) return { problem: "failed" };
     return { found: (await res.json()).data ?? null };

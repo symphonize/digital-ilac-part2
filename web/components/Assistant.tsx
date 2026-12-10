@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-type Source = { number: number; id: string; reference: string; title_en: string; title_te: string | null; version: number; section: string; effective_date: string; body_en: string; body_te: string | null };
+type Source = { number: number; id: string; reference: string; title_en: string; title_te: string | null; version: number; section: string; effective_date: string; valid_until?: string | null; district?: string | null; body_en: string; body_te: string | null };
 type Event = { type: string; reason?: string; reference?: string; route?: string; mode?: string; draft?: boolean; text?: string; citation?: number; language?: string; route_en?: string; route_te?: string | null; number?: number };
 export type AssistantLabels = Record<string, string>;
 
@@ -95,7 +95,7 @@ export function Assistant({ labels: l, language, citePath }: { labels: Assistant
               {sources.map((s) => (
                 <li key={s.id} id={`source-${s.number}`} className="panel">
                   <div className="card-head"><h3>[{s.number}] {(te && s.title_te) || s.title_en}</h3><Link className="btn btn-small" href={`${citePath}?cite=${s.id}`}>{l.openSource}</Link></div>
-                  <p className="muted"><span className="mono">{s.reference}</span> · {l.version} {s.version} · {l.section} {s.section} · {l.effective} {s.effective_date}</p>
+                  <p className="muted"><span className="mono">{s.reference}</span> · {l.version} {s.version} · {l.section} {s.section} · {l.effective} {s.effective_date}{s.valid_until && ` · ${l.expires} ${s.valid_until}`}{s.district && ` · ${s.district}`}</p>
                   <p>{(te && s.body_te) || s.body_en}</p>
                 </li>
               ))}

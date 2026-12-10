@@ -125,10 +125,10 @@ export type Case = {
 export type Measure = { metric: string; numerator: number; denominator: number; rows: { ref: string; centre: string; status: string; counted: boolean }[] };
 export type Report = { centres: string[]; metrics: string[]; filters: string[]; version: number; available: { code: string; name_en: string; name_te: string }[] };
 
-export type Passage = { id: string; reference: string; title_en: string; title_te: string | null; version: number; section: string; effective_date: string; body_en: string; body_te: string | null; superseded: boolean; current_version: number };
+export type Passage = { id: string; reference: string; title_en: string; title_te: string | null; version: number; section: string; effective_date: string; valid_until: string | null; district?: string | null; body_en: string; body_te: string | null; superseded: boolean; current_version: number };
 export type Source = {
-  id: string; reference: string; title_en: string; title_te: string | null; route_en: string; audience: string[]; centre_code: string | null; status: string; withdrawn_reason: string | null;
-  versions: { id: string; version: number; effective_date: string; change_note: string; status: string; by_name: string | null; created_at: string; passages: { id: string; section: string; body_en: string; body_te: string | null }[] }[];
+  id: string; reference: string; title_en: string; title_te: string | null; route_en: string; audience: string[]; centre_code: string | null; district: string | null; status: string; withdrawn_reason: string | null;
+  versions: { id: string; version: number; effective_date: string; valid_until: string | null; change_note: string; status: string; by_name: string | null; created_at: string; passages: { id: string; section: string; body_en: string; body_te: string | null }[] }[];
 };
 export type SecurityEvent = { id: number; ref: string; at: string; by_name: string | null; role: string | null; kind: string; detail: string | null };
 export type AdminAccounts = { centres: { code: string; name_en: string; name_te: string; district: string }[]; accounts: { id: string; role: string; name_en: string; name_te: string; centre: string; active: boolean; assistant: boolean; self: boolean }[] };

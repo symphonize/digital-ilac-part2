@@ -18,6 +18,8 @@ import { requireUser } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { read } from "@/lib/api";
 import { NotificationBell, type Notice } from "@/components/NotificationBell";
+import { DemoFloater } from "@/components/DemoFloater";
+import { DEMO_SCENARIOS } from "@/lib/demo-script";
 import { SCREENS } from "@/screens";
 import { words } from "@/screens/ui";
 
@@ -56,6 +58,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       options={ACCOUNTS.map((a) => ({ role: a.id, text: `${roles(`${a.id}.name` as never)} - ${te ? a.te : a.en}` }))} />
   );
   const leave = <form action={signOut}><button type="submit" className="btn-quiet"><LogOut aria-hidden="true" />{shell("signOut")}</button></form>;
+  const demoSlugs = Object.fromEntries(
+    DEMO_SCENARIOS.flatMap((d) => d.items).flatMap((it) => (it.screen ? [[it.screen, slugFor(it.screen)]] : []))
+  );
   return (
     <div className="shell">
       <Nav items={items} label={shell("mainNav")} menu={shell("menu")}>
@@ -97,6 +102,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {switcher("switch-role-app")}
         {leave}
       </AppBar>
+      <DemoFloater allowedScreens={mine} screenSlugs={demoSlugs} currentRole={user.role} />
     </div>
   );
 }
