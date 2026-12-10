@@ -196,7 +196,6 @@ export function DemoFloater({
         <span className="demo-floater-drag">
           <GripVertical aria-hidden="true" />
           <span className="demo-floater-badge">{scenario.id}</span>
-          <span className="demo-floater-meta">{scenario.duration} · {scenario.weight}</span>
         </span>
         <div className="demo-floater-controls">
           <button
