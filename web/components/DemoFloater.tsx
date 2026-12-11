@@ -289,12 +289,12 @@ export function DemoFloater({
                   </label>
                   {item.screen && (
                     canJump ? (
-                      <Link href={`/${screenSlugs[item.screen]}`} className="demo-floater-screen-link" title={`Open ${item.screen}`}>
-                        {item.screen}
+                      <Link href={`/${screenSlugs[item.screen]}`} className="demo-floater-screen-link" title={`RFP Ref: ${item.rfpRef} — Open screen`}>
+                        {item.rfpRef}
                       </Link>
                     ) : (
-                      <span className="demo-floater-screen-tag" title="Switch role in top bar to open this screen">
-                        {item.screen}
+                      <span className="demo-floater-screen-tag" title={`RFP Ref: ${item.rfpRef} — Switch role in top bar to open`}>
+                        {item.rfpRef}
                       </span>
                     )
                   )}
