@@ -1,0 +1,503 @@
+/* Digital ILAC / APBOCWWB theme layer for /secure-sdlc */
+:root {
+  --ilac-primary: #1f2f63;
+  --ilac-primary-dark: #16224d;
+  --ilac-primary-soft: #e6e9f3;
+  --ilac-gold: #f2b200;
+  --ilac-gold-soft: #fdf3cf;
+  --ilac-concrete: #eceef1;
+  --ilac-surface: #ffffff;
+  --ilac-ink: #16181d;
+  --ilac-muted: #454b57;
+  --ilac-line: #cfd4dc;
+  --ilac-ok: #2e7a4b;
+  --ilac-ok-soft: #e5f2ea;
+  --ilac-warn: #8a5800;
+  --ilac-warn-soft: #fbf0dc;
+  --font-display: "Barlow Semi Condensed", sans-serif;
+  --font-body: "Hind Guntur", "Nirmala UI", system-ui, sans-serif;
+}
+
+/* Base typography, light concrete backdrop, and accessible focus outlines */
+body {
+  background-color: var(--ilac-concrete) !important;
+  color: var(--ilac-ink) !important;
+  font-family: var(--font-body);
+  line-height: 1.5;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+}
+
+:focus-visible {
+  outline: 3px solid var(--ilac-primary);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--ilac-gold);
+}
+
+::-webkit-scrollbar-track {
+  background-color: var(--ilac-concrete);
+}
+::-webkit-scrollbar-thumb {
+  background-color: #b4bcc8;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ilac-muted);
+}
+
+/* App shell outer wrapper */
+#root > div.min-h-screen.bg-slate-900 {
+  background-color: var(--ilac-concrete);
+  color: var(--ilac-ink);
+}
+
+/* Left sidebar (.side style from ilac.symphonize.net) */
+aside.w-64 {
+  background-color: var(--ilac-primary-dark);
+  border-right: 4px solid var(--ilac-gold);
+  color: #ffffff;
+}
+
+aside.w-64 > div.border-b {
+  background-color: var(--ilac-primary-dark);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+aside.w-64 nav button {
+  border-radius: 6px;
+  border-left: 4px solid transparent;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+aside.w-64 nav button.text-slate-400 {
+  color: #e6ebfb;
+}
+
+aside.w-64 nav button.text-slate-400:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+aside.w-64 nav button.text-blue-400 {
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-color: transparent;
+  border-left: 4px solid var(--ilac-gold);
+}
+
+aside.w-64 nav button.text-blue-400 svg {
+  color: var(--ilac-gold);
+}
+
+/* Top header bar (.top style from ilac.symphonize.net) */
+main > header {
+  background-color: var(--ilac-surface) !important;
+  border-bottom: 4px solid var(--ilac-gold) !important;
+  backdrop-filter: none !important;
+}
+
+main > header > h2 {
+  color: var(--ilac-primary);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.375rem;
+  letter-spacing: 0.01em;
+}
+
+/* Header Search button */
+main > header button.w-64 {
+  background-color: var(--ilac-surface);
+  border: 1px solid #7b8594;
+  color: var(--ilac-muted);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+main > header button.w-64:hover {
+  border-color: var(--ilac-primary);
+  color: var(--ilac-primary);
+  background-color: var(--ilac-primary-soft);
+}
+
+main > header button.w-64 span.bg-slate-700 {
+  background-color: var(--ilac-primary-soft);
+  color: var(--ilac-primary);
+  font-weight: 600;
+}
+
+/* Header Quick Guide button */
+main > header button:not(.w-64) {
+  background-color: var(--ilac-primary);
+  border: 1px solid var(--ilac-primary);
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+main > header button:not(.w-64):hover {
+  background-color: var(--ilac-primary-dark);
+  border-color: var(--ilac-primary-dark);
+}
+
+/* Main scroll viewport */
+main > div.flex-1.bg-slate-900 {
+  background-color: var(--ilac-concrete);
+}
+
+/* Page headers (.page-head accent bar) */
+main h1.text-3xl {
+  color: var(--ilac-primary);
+  font-family: var(--font-display);
+  font-weight: 700;
+  border-left: 6px solid var(--ilac-gold);
+  padding-left: 0.75rem;
+}
+
+main .mb-8 > p.text-slate-400 {
+  color: var(--ilac-muted);
+  padding-left: calc(0.75rem + 6px);
+}
+
+/* SDLC Matrix view */
+.grid > div > div.border-b {
+  border-bottom: 3px solid var(--ilac-gold);
+}
+
+.grid h3.text-slate-200 {
+  color: var(--ilac-primary);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.1875rem;
+}
+
+.grid p.text-slate-500,
+.grid span.text-slate-500 {
+  color: var(--ilac-muted);
+}
+
+/* Matrix Capability cards (.tiles a style) */
+.grid .bg-slate-800 {
+  background-color: var(--ilac-surface);
+  border: 1px solid var(--ilac-line);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(22, 34, 77, 0.05);
+}
+
+.grid .bg-slate-800:hover {
+  background-color: var(--ilac-primary-soft);
+  border-color: var(--ilac-primary) !important;
+}
+
+.grid .bg-slate-800 span.text-blue-400 {
+  background-color: var(--ilac-gold-soft);
+  color: var(--ilac-primary-dark);
+  border: 1px solid rgba(242, 178, 0, 0.45);
+}
+
+.grid .bg-slate-800 h4 {
+  color: var(--ilac-primary);
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+
+.grid .bg-slate-800:hover h4 {
+  color: var(--ilac-primary-dark) !important;
+}
+
+.grid .border-dashed.border-slate-700 {
+  background-color: rgba(255, 255, 255, 0.55);
+  border-color: var(--ilac-line);
+}
+
+/* Documentation Center (3-pane viewer) */
+main > div > div.flex.h-full.bg-slate-900 {
+  background-color: var(--ilac-concrete);
+}
+
+/* Left directory & Right contextual links sidebars */
+.w-64.bg-slate-950\/50,
+.w-72.bg-slate-950\/30 {
+  background-color: var(--ilac-surface);
+  border-color: var(--ilac-line);
+}
+
+.w-64.bg-slate-950\/50 > div.border-b,
+.w-72.bg-slate-950\/30 > div.border-b {
+  border-color: var(--ilac-line);
+  background-color: var(--ilac-primary-soft);
+}
+
+.w-64.bg-slate-950\/50 h3.text-slate-300,
+.w-72.bg-slate-950\/30 h3.text-slate-300 {
+  color: var(--ilac-primary);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.w-72.bg-slate-950\/30 h3 svg {
+  color: var(--ilac-primary);
+}
+
+.w-64.bg-slate-950\/50 h4.text-slate-500 {
+  color: var(--ilac-primary);
+}
+
+.w-64.bg-slate-950\/50 button {
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+
+.w-64.bg-slate-950\/50 button.text-slate-400 {
+  color: var(--ilac-ink);
+}
+
+.w-64.bg-slate-950\/50 button.text-slate-400:hover {
+  background-color: var(--ilac-concrete);
+  color: var(--ilac-primary);
+}
+
+.w-64.bg-slate-950\/50 button.text-blue-400 {
+  background-color: var(--ilac-primary-soft);
+  color: var(--ilac-primary);
+  font-weight: 700;
+  border-left-color: var(--ilac-gold);
+}
+
+/* Center Markdown Document Reader Card */
+.flex-1.overflow-y-auto.bg-slate-900 {
+  background-color: var(--ilac-concrete);
+  padding: 1.5rem;
+}
+
+.flex-1.overflow-y-auto.bg-slate-900 > .max-w-3xl {
+  background-color: var(--ilac-surface);
+  border: 1px solid var(--ilac-line);
+  border-top: 5px solid var(--ilac-gold);
+  border-radius: 10px;
+  padding: 2.25rem 2.5rem;
+  box-shadow: 0 2px 8px rgba(22, 34, 77, 0.06);
+}
+
+/* Metadata chips inside Documentation view */
+.max-w-3xl > div.border-b {
+  border-color: var(--ilac-line);
+}
+
+.max-w-3xl > div.border-b > div.bg-slate-800 {
+  background-color: var(--ilac-primary-soft);
+  border-color: var(--ilac-line);
+  color: var(--ilac-primary);
+  font-weight: 600;
+}
+
+.max-w-3xl > div.border-b > div.bg-slate-800 span.text-blue-400 {
+  color: var(--ilac-ok);
+  font-weight: 700;
+}
+
+.max-w-3xl > div.border-b > div.bg-slate-800 span.text-amber-400 {
+  color: var(--ilac-warn);
+  font-weight: 700;
+}
+
+.max-w-3xl > div.border-b svg.text-blue-400,
+.max-w-3xl > div.border-b svg.text-slate-400 {
+  color: var(--ilac-primary);
+}
+
+/* Markdown .prose overrides for crisp readability on white paper */
+.prose h1 {
+  color: var(--ilac-primary);
+  font-family: var(--font-display);
+  border-color: var(--ilac-line);
+  border-left: 5px solid var(--ilac-gold);
+  padding-left: 0.75rem;
+}
+
+.prose h2,
+.prose h3,
+.prose h4 {
+  color: var(--ilac-primary);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.prose p,
+.prose ul,
+.prose ol,
+.prose li {
+  color: var(--ilac-ink);
+}
+
+.prose strong {
+  color: var(--ilac-primary-dark);
+  font-weight: 700;
+}
+
+.prose code {
+  background-color: var(--ilac-primary-soft);
+  color: var(--ilac-primary-dark);
+  border: 1px solid var(--ilac-line);
+  font-weight: 600;
+}
+
+.prose pre {
+  background-color: var(--ilac-primary-dark);
+  color: #f8fafc;
+  border-radius: 8px;
+  padding: 1rem;
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+.prose pre code {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 0;
+}
+
+.prose hr {
+  border-color: var(--ilac-line);
+  margin: 1.5rem 0;
+}
+
+.prose a {
+  color: var(--ilac-primary);
+  text-decoration: underline;
+  font-weight: 600;
+}
+
+/* Right Contextual Links panel cards */
+.w-72.bg-slate-950\/30 p.text-slate-500,
+.w-72.bg-slate-950\/30 div.text-slate-500 {
+  color: var(--ilac-muted);
+}
+
+.w-72.bg-slate-950\/30 .bg-blue-950\/30 {
+  background-color: var(--ilac-surface);
+  border-color: var(--ilac-line);
+}
+
+.w-72.bg-slate-950\/30 .bg-blue-950\/30:hover {
+  background-color: var(--ilac-primary-soft) !important;
+  border-color: var(--ilac-primary) !important;
+}
+
+.w-72.bg-slate-950\/30 .bg-blue-950\/30 span.text-blue-400 {
+  color: var(--ilac-primary);
+  background-color: var(--ilac-gold-soft);
+  padding: 0.125rem 0.5rem;
+  border-radius: 4px;
+}
+
+.w-72.bg-slate-950\/30 .bg-blue-950\/30 h4 {
+  color: var(--ilac-ink);
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+
+/* Traceability Matrix Table (.table-wrap & thead th style) */
+.overflow-x-auto.border-slate-700 {
+  background-color: var(--ilac-surface);
+  border-color: var(--ilac-line);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(22, 34, 77, 0.06);
+}
+
+table thead.bg-slate-800 {
+  background-color: var(--ilac-primary-soft);
+  color: var(--ilac-primary);
+  border-bottom: 2px solid var(--ilac-gold);
+}
+
+table tbody.bg-slate-900 {
+  background-color: var(--ilac-surface);
+  color: var(--ilac-ink);
+}
+
+table tbody.divide-slate-800 > :not(:last-child) {
+  border-color: var(--ilac-line);
+}
+
+table tbody.bg-slate-900 tr:hover {
+  background-color: #f4f6fb !important;
+}
+
+table tbody.bg-slate-900 span.bg-slate-800 {
+  background-color: var(--ilac-concrete);
+  color: var(--ilac-primary);
+  font-weight: 600;
+}
+
+table tbody.bg-slate-900 .text-white {
+  color: var(--ilac-primary);
+  font-weight: 600;
+}
+
+table tbody.bg-slate-900 .text-white:hover,
+table tbody.bg-slate-900 li.cursor-pointer:hover {
+  color: var(--ilac-primary-dark) !important;
+  text-decoration: underline;
+}
+
+table tbody.bg-slate-900 span.text-blue-400.bg-blue-500\/10 {
+  background-color: var(--ilac-gold-soft);
+  color: var(--ilac-primary-dark);
+  border-color: rgba(242, 178, 0, 0.5);
+  font-weight: 600;
+}
+
+/* Ctrl+K Command Search Modal */
+.fixed.inset-0 > div.bg-slate-900 {
+  background-color: var(--ilac-surface);
+  border: 1px solid var(--ilac-line);
+  border-top: 5px solid var(--ilac-gold);
+  color: var(--ilac-ink);
+}
+
+.fixed.inset-0 > div.bg-slate-900 > div.border-b {
+  border-color: var(--ilac-line);
+}
+
+.fixed.inset-0 input.text-slate-100 {
+  color: var(--ilac-ink);
+}
+
+.fixed.inset-0 input.text-slate-100::placeholder {
+  color: var(--ilac-muted);
+}
+
+.fixed.inset-0 button.hover\:bg-slate-800:hover {
+  background-color: var(--ilac-primary-soft) !important;
+}
+
+.fixed.inset-0 button span.text-blue-400 {
+  color: var(--ilac-primary);
+}
+
+.fixed.inset-0 button span.text-slate-300 {
+  color: var(--ilac-ink);
+}
+
+.fixed.inset-0 div.text-slate-500 {
+  color: var(--ilac-muted);
+}
+
+/* Print / Quick Guide Preview polish */
+#root > div.bg-white h1.text-slate-900 {
+  color: var(--ilac-primary);
+  border-left: 6px solid var(--ilac-gold);
+  padding-left: 0.75rem;
+}
+
+#root > div.bg-white button.bg-blue-600 {
+  background-color: var(--ilac-primary);
+}
+
+#root > div.bg-white button.bg-blue-600:hover {
+  background-color: var(--ilac-primary-dark);
+}
