@@ -63,7 +63,7 @@ async function RoleFigures({ role }: { role: Role }) {
     return (
       <>
         <Figures items={[[t("workersRegistered"), count(people, (p) => p.status !== "linked")], [t("provisional"), count(people, (p) => p.status === "provisional")], [t("duplicatesOpen"), count(cases, (c) => c.status === "open"), true], [t("fieldRecords"), field.length], [t("heldForReview"), count(field, (r) => r.status === "conflict"), true]]} hrefs={[`/${slugFor("S10")}`, `/${slugFor("S10")}`, `/${slugFor("S14")}`, `/${slugFor("S18")}`, `/${slugFor("S18")}`]} />
-        <Section title={t("recentRegistrations")}><PeopleTable people={people.slice(0, 8)} screen="S13" empty={empty} /></Section>
+        <Section title={t("recentRegistrations")}><PeopleTable people={people.slice(0, 8)} screen="S10" empty={empty} /></Section>
       </>
     );
   }
@@ -75,7 +75,7 @@ async function RoleFigures({ role }: { role: Role }) {
         <Figures items={[[l.countPending, bocw.counts.pending, true], [t("recordsToVerify"), count(people, (p) => p.status === "provisional" && p.bocw_app?.status !== "pending")], [t("duplicatesOpen"), count(cases, (c) => c.status === "open"), true], [t("correctionRequests"), corrections.length, true], [t("heldForReview"), count(field, (r) => r.status === "conflict"), true], [t("closuresToVerify"), count(list, (r) => r.status === "closure_requested"), true], [t("overdueReferrals"), count(list, (r) => r.overdue), true], [t("tripsToApprove"), count(trips, (x) => x.status === "awaiting_approval"), true]]} hrefs={[`/${slugFor("S15")}`, `/${slugFor("S14")}`, `/${slugFor("S15")}`, `/${slugFor("S18")}`, `/${slugFor("S22")}`, `/${slugFor("S22")}`, `/${slugFor("S15")}`]} />
         <Section title={l.pendingTitle}><ApplicationTable rows={bocw.rows} empty={l.nonePending} review /></Section>
         <Section title={t("referralsNeedingAttention")}><ReferralTable referrals={list.filter((r) => r.overdue || r.status === "closure_requested")} role={role} empty={t("noRecords")} /></Section>
-        <Section title={t("otherRecords")}><PeopleTable people={people.filter((p) => (p.status === "provisional" || p.status === "review") && p.bocw_app?.status !== "pending")} screen={canOpen(role, "S13") ? "S13" : "S15"} empty={t("nothingToApprove")} /></Section>
+        <Section title={t("otherRecords")}><PeopleTable people={people.filter((p) => (p.status === "provisional" || p.status === "review") && p.bocw_app?.status !== "pending")} screen="S15" empty={t("nothingToApprove")} /></Section>
       </>
     );
   }

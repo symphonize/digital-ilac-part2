@@ -49,15 +49,15 @@ async function Heading({ record, user, screen }: { record: Record360; user: Scre
       </div>
       <Chip value={p.status} label={v(p.status)} />
       <nav className="links">
-        {(["S12", "S13"] as const).filter((s) => s !== screen && canOpen(user.role, s)).map((s) => (
-          <Link key={s} href={`/${slugFor(s)}?id=${p.id}`}>{t(s === "S12" ? "household" : "profile")}</Link>
+        {(["S10", "S12", "S13"] as const).filter((s) => s !== screen && canOpen(user.role, s)).map((s) => (
+          <Link key={s} href={`/${slugFor(s)}?id=${p.id}`}>{t(s === "S10" ? "workerDetails" : s === "S12" ? "household" : "profile")}</Link>
         ))}
       </nav>
     </div>
   );
 }
 
-async function Details({ record, user }: { record: Record360; user: ScreenProps["user"] }) {
+export async function Details({ record, user }: { record: Record360; user: ScreenProps["user"] }) {
   const { f, v, date } = await words();
   const p = record.person;
   // Extra fields the Administrator added to registration, shown under their own labels.
@@ -176,7 +176,9 @@ export async function Profile({ user, query }: ScreenProps) {
   const roles = await getTranslations("roles");
   // The plan is what this page is for, so it opens first; everything else is one press away.
   const seesHistory = user.role === "supervisor" || isDesk(user.role);
-  const tabs = ["plan", "profile", "documents", ...(seesHistory ? ["history"] : [])];
+  // Whoever has the registry reads details and documents there, so this page keeps to the plan.
+  const registry = canOpen(user.role, "S10");
+  const tabs = ["plan", ...(registry ? [] : ["profile", "documents"]), ...(seesHistory ? ["history"] : [])];
   const tab = tabs.includes(query.tab ?? "") ? query.tab! : "plan";
   const [extra, payments] = await Promise.all([
     tab === "profile" ? read<HouseholdExtra>("get_household", { id: p.id }) : null,

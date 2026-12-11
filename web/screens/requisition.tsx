@@ -87,7 +87,7 @@ export async function RequisitionFacts({ r }: { r: Requisition }) {
 }
 
 /** The requisitions as each of the three who sign them works with them. */
-export async function Requisitions({ role, employers, sites = [] }: { role: Role; employers?: Employer[]; sites?: Worksite[] }) {
+export async function Requisitions({ role, employers, sites = [], bare }: { role: Role; employers?: Employer[]; sites?: Worksite[]; bare?: boolean }) {
   const [all, l] = await Promise.all([read<Requisition[]>("list_requisitions"), requisitionLabels()]);
   const list = role === "supervisor" ? all.filter((r) => r.status === "verified") : all;
   if (role === "supervisor" && list.length === 0) return null;
@@ -100,7 +100,7 @@ export async function Requisitions({ role, employers, sites = [] }: { role: Role
   );
   return (
     <>
-      <h2>{l.title}</h2>
+      {!bare && <h2>{l.title}</h2>}
       {list.length === 0 && <p className="panel">{l.none}</p>}
       <ul className="stack">
         {list.map((r) => (
