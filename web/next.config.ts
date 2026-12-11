@@ -13,5 +13,13 @@ const config: NextConfig = {
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     ] }];
   },
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: "/secure-sdlc", destination: "/secure-sdlc/index.html" },
+        { source: "/secure-sdlc/", destination: "/secure-sdlc/index.html" },
+      ],
+    };
+  },
 };
 export default createNextIntlPlugin()(config);

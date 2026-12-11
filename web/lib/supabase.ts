@@ -1,14 +1,17 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { resolveSupabaseConfig } from "./ha-target";
 
-export const configured = () => !!(process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY);
+export const configured = () => !!resolveSupabaseConfig();
 
 export const cookieOptions = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production" };
 
 export async function supabase() {
+  const cfg = resolveSupabaseConfig();
+  if (!cfg) throw new Error("SUPABASE_URL and SUPABASE_ANON_KEY are required");
   const store = await cookies();
-  return createServerClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!, {
+  return createServerClient(cfg.url, cfg.key, {
     cookieOptions,
     cookies: {
       getAll: () => store.getAll(),

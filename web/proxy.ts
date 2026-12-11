@@ -1,24 +1,19 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { resolveSupabaseConfig } from "@/lib/ha-target";
 
-/** Refreshes the Supabase session cookie and persists ?useJava=true|false routing preference. */
+/** Refreshes the Supabase session cookie and clears any legacy useJava routing cookie. */
 export async function proxy(request: NextRequest) {
-  const useJavaParam = request.nextUrl.searchParams.get("useJava");
-  const requestHeaders = new Headers(request.headers);
-  if (useJavaParam === "true" || useJavaParam === "false") {
-    requestHeaders.set("x-use-java", useJavaParam);
-  }
-
-  let response = NextResponse.next({ request: { headers: requestHeaders } });
-  const { SUPABASE_URL: url, SUPABASE_ANON_KEY: key } = process.env;
-  if (url && key) {
-    const db = createServerClient(url, key, {
+  let response = NextResponse.next({ request });
+  const cfg = resolveSupabaseConfig();
+  if (cfg) {
+    const db = createServerClient(cfg.url, cfg.key, {
       cookieOptions: { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" },
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (list) => {
           list.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request: { headers: requestHeaders } });
+          response = NextResponse.next({ request });
           list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         },
       },
@@ -27,12 +22,10 @@ export async function proxy(request: NextRequest) {
     await db.auth.getClaims();
   }
 
-  if (useJavaParam === "true") {
-    response.cookies.set("useJava", "true", { path: "/", sameSite: "lax", httpOnly: false });
-  } else if (useJavaParam === "false") {
+  if (request.cookies.has("useJava")) {
     response.cookies.delete("useJava");
   }
   return response;
 }
 
-export const config = { matcher: ["/((?!_next|brand|icon.png|favicon.ico).*)"] };
+export const config = { matcher: ["/((?!_next|brand|secure-sdlc|icon.png|favicon.ico).*)"] };

@@ -20,10 +20,9 @@ test("coreApiUrl throws when CORE_API_URL is missing or empty", () => {
   }
 });
 
-test("resolveCoreApiBase routes to Express by default and Java Spring Boot only when useJava is true", () => {
+test("resolveCoreApiBase always routes to CORE_API_URL (useJava disabled)", () => {
   const env = { CORE_API_URL: "http://localhost:4000", JAVA_CORE_API_URL: "http://localhost:8080" };
   assert.equal(resolveCoreApiBase(false, env), "http://localhost:4000");
-  assert.equal(resolveCoreApiBase(true, env), "http://localhost:8080");
-  assert.equal(resolveCoreApiBase(true, { CORE_API_URL: "http://localhost:4000" }), "http://127.0.0.1:8080");
+  assert.equal(resolveCoreApiBase(true, env), "http://localhost:4000");
 });
 

@@ -1,13 +1,14 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import express from "express";
+import { resolveSupabaseConfig } from "./ha-target.js";
 
 /** A database client that acts as the caller, so row-level security applies to every query. */
 export type ClientFor = (token: string) => SupabaseClient;
 
 export const supabaseFor: ClientFor = (token) => {
-  const { SUPABASE_URL: url, SUPABASE_ANON_KEY: key } = process.env;
-  if (!url || !key) throw new Error("SUPABASE_URL and SUPABASE_ANON_KEY are required");
-  return createClient(url, key, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
+  const cfg = resolveSupabaseConfig();
+  if (!cfg) throw new Error("SUPABASE_URL and SUPABASE_ANON_KEY are required");
+  return createClient(cfg.url, cfg.key, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
 };
 
 /** The database functions a signed-in user may call. Each one checks role, centre and input itself. */
@@ -53,7 +54,15 @@ export function createApp(clientFor: ClientFor = supabaseFor) {
   app.disable("x-powered-by");
   app.use(express.json({ limit: "5mb" }));
 
-  app.get("/health", (_req, res) => { res.json({ ok: true }); });
+  app.get("/health", (_req, res) => {
+    const cfg = resolveSupabaseConfig();
+    res.json({
+      ok: true,
+      dbTarget: cfg?.target ?? "primary",
+      projectRef: cfg?.projectRef ?? null,
+      simulatePrimaryDown: cfg?.simulatePrimaryDown ?? false,
+    });
+  });
 
   // The one question anyone may ask without signing in: a worker's registration status.
   const asked = new Map<string, number[]>();
@@ -72,7 +81,7 @@ export function createApp(clientFor: ClientFor = supabaseFor) {
     if (!["registration", "mobile", "aadhaar"].includes(by as string) || typeof value !== "string" || value.length > 60) { res.status(400).json({ error: "invalid_value" }); return; }
     // The total limit slows anyone who walks through numbers one after another.
     if (tooOften(`${by}:${value}`, 8) || tooOften("all", 120)) { res.status(429).json({ error: "too_many" }); return; }
-    const { data, error } = await clientFor(process.env.SUPABASE_ANON_KEY ?? "").rpc("check_bocw_status", { p: { by, value } });
+    const { data, error } = await clientFor(resolveSupabaseConfig()?.key ?? "").rpc("check_bocw_status", { p: { by, value } });
     if (error) throw error;
     res.set("Cache-Control", "no-store").json({ data });
   });
