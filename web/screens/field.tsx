@@ -1,6 +1,7 @@
 // S16 worksite registry, S17 field capture, S18 sync and reconciliation.
 import { getLocale, getMessages } from "next-intl/server";
 import { ActionForm } from "@/components/ActionForm";
+import { Reveal } from "@/components/Reveal";
 import { DeviceQueue, FieldCapture, type FieldText, type ServerRecord } from "@/components/Field";
 import { read } from "@/lib/api";
 import { slugFor } from "@/lib/pages";
@@ -23,6 +24,18 @@ export async function Worksites({ query, user }: ScreenProps) {
         <input id="q" name="q" defaultValue={q} placeholder={t("siteSearch")} className="input" />
         <button className="btn">{t("search")}</button>
       </form>
+      {user.role !== "training" && (
+        <Reveal label={t("addSite")} main>
+          <ActionForm action="add_worksite" className="panel" reset>
+            <div className="form-grid">
+              <Field name="name" label={t("siteName")} required minLength={3} maxLength={150} />
+              <Field name="employer" label={t("employer")} required minLength={2} maxLength={150} />
+              <Field name="address" label={f("address")} required minLength={3} maxLength={300} wide />
+            </div>
+            <button className="btn btn-main">{t("addSite")}</button>
+          </ActionForm>
+        </Reveal>
+      )}
       {sites.length === 0 ? <p className="panel">{t("noRecords")}</p> : (
         <div className="table-wrap">
           <table>
@@ -34,15 +47,6 @@ export async function Worksites({ query, user }: ScreenProps) {
           </table>
         </div>
       )}
-      {user.role !== "training" && <ActionForm action="add_worksite" className="panel" reset>
-        <h2>{t("addSite")}</h2>
-        <div className="form-grid">
-          <Field name="name" label={t("siteName")} required minLength={3} maxLength={150} />
-          <Field name="employer" label={t("employer")} required minLength={2} maxLength={150} />
-          <Field name="address" label={f("address")} required minLength={3} maxLength={300} wide />
-        </div>
-        <button className="btn btn-main">{t("addSite")}</button>
-      </ActionForm>}
     </>
   );
 }
@@ -55,7 +59,7 @@ export async function Capture({ user }: ScreenProps) {
   if (!sites.length) return <p className="panel"><a href={`/${slugFor("S16")}`}>{text.addSiteFirst}</a></p>;
   return (
     <FieldCapture owner={user.role} t={text} version={rule.version} required={rule.value.required} link={`/${slugFor("S18")}`}
-      registration={{ labels, extra, pages: { record: slugFor("S13"), application: slugFor("S45"), correct: slugFor("S44"), renew: slugFor("S46") } }}
+      registration={{ labels, extra, pages: { record: slugFor("S10"), application: slugFor("S45"), correct: slugFor("S44"), renew: slugFor("S46") } }}
       readiness={{ labels: (messages as unknown as { readiness: Record<string, string> }).readiness, enabled: readiness.enabled }}
       sites={sites.map((s) => ({ id: s.id, name: s.name, employer: s.employer, address: s.address, text: `${s.employer} · ${s.name} · ${s.ref}` }))} />
   );

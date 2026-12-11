@@ -13,9 +13,11 @@ import { Members } from "./person";
 import { ReferralTable } from "./referrals";
 import type { DuplicateNotes, Correction, DuplicateCase, Person, PersonRow, Record360, Referral, ScreenProps, Trip } from "./types";
 import { TripApprovals } from "./training";
+import { WorkerRecord } from "./worker-record";
 import { Chip, Field, PeopleTable, Select, words } from "./ui";
 
 export async function Registry({ user, query }: ScreenProps) {
+  if (query.id) return <WorkerRecord user={user} id={query.id} />;
   const q = query.q ?? "";
   const [people, { t }] = await Promise.all([read<PersonRow[]>("list_persons", { q }), words()]);
   return (
@@ -25,7 +27,7 @@ export async function Registry({ user, query }: ScreenProps) {
         <SearchBox path={`/${slugFor("S10")}`} initial={q} label={t("search")} placeholder={t("searchHint")} button={t("search")} />
         {canOpen(user.role, "S44") && <Link className="btn btn-main" href={`/${slugFor("S44")}`}>{t("newRegistration")}</Link>}
       </div>
-      <PeopleTable people={people} screen="S13" empty={t("noRecords")} />
+      <PeopleTable people={people} screen="S10" empty={t("noRecords")} />
     </>
   );
 }
@@ -94,8 +96,8 @@ export async function Duplicates({ user, query }: ScreenProps) {
           {notes.reasons[String(c.id)] && <p className="notice">{t("officerReason")} {notes.reasons[String(c.id)]}</p>}
           {canOpen(user.role, "S13") && (
             <p className="links">
-              <Link href={`/${slugFor("S13")}?id=${c.new.id}`}>{c.new.ref}</Link>
-              <Link href={`/${slugFor("S13")}?id=${c.existing.id}`}>{c.existing.ref}</Link>
+              <Link href={`/${slugFor(canOpen(user.role, "S10") ? "S10" : "S13")}?id=${c.new.id}`}>{c.new.ref}</Link>
+              <Link href={`/${slugFor(canOpen(user.role, "S10") ? "S10" : "S13")}?id=${c.existing.id}`}>{c.existing.ref}</Link>
             </p>
           )}
           {c.status !== "open" && <p>{t("decidedBy", { name: c.decided_by ?? "—", at: time(c.decided_at) })}: {c.decision_reason}</p>}

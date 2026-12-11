@@ -1400,7 +1400,7 @@
     "acceptedOn": "Accepted on {date}",
     "joiningOn": "Joining on {date}",
     "joiningDate": "Joining date",
-    "joiningDateHelp": "The date may be ahead of today. The offer shows as joined only when that date has come.",
+    "joiningDateHelp": "A future date counts as joined only when it arrives.",
     "wageAmount": "Wage amount (₹)",
     "wagePeriod": "Paid per",
     "spotOffers": "Spot offers at job melas",
@@ -1501,7 +1501,7 @@
     "feeInfo1": "ILAC facility and walk-in access: ₹0 (free). Daily-wage and construction workers can use the waiting halls, drinking water, sanitation and job-matching services at any ILAC without an entry or membership fee.",
     "feeInfo2": "e-Shram registration: ₹0 (free). Assisted registration at the ILAC helpdesk at no charge.",
     "feeInfo3": "AP welfare scheme registration (Mana Mithra): ₹55. Needed to claim the revived Board benefits such as marriage, maternity or accident assistance.",
-    "capChoose": "Choose a file instead",
+    "capChoose": "Choose from device",
     "capScannerTitle": "Scanning",
     "capScannerHint": "Hold the document flat. It is read in a few seconds and added to the record.",
     "capUploadedCopy": "Copy uploaded at the ILAC centre",
@@ -1923,7 +1923,20 @@
     "recordSections": "Sections of this record",
     "planCounts": "{open} open, {late} overdue, {done} done",
     "planOverdue": "Overdue",
-    "slowAnswer": "Show answer slowly"
+    "slowAnswer": "Show answer slowly",
+    "allWorkers": "All workers",
+    "developmentPlan": "Development plan",
+    "workerDetails": "Worker details",
+    "uploadedDocuments": "Uploaded documents",
+    "nextStep": "Next step",
+    "recordJoining": "Record joining",
+    "melaDesk": "Register and offer",
+    "registeredWorkers": "Registered workers",
+    "noRegistrations": "No workers registered for this mela yet.",
+    "tokenHead": "Token",
+    "saveOffer": "Save offer",
+    "tabVacancies": "Vacancies",
+    "tabSites": "Worksite records"
   },
   "errors": {
     "not_permitted": "You are not permitted to do this.",
@@ -2297,7 +2310,7 @@
     "view": "View",
     "fillFor": "Fill the form for a worker",
     "fillNone": "--- Select a name ---",
-    "chooseFile": "Choose from computer",
+    "chooseFile": "Choose from device",
     "stepReview": "Review",
     "stepPayment": "Payment",
     "sectionsNav": "Form sections",
@@ -2888,7 +2901,8 @@
     "note": "Each accepted placement is linked to the person record. The Centre's review records facilitation and does not replace the employer's statutory responsibilities.",
     "signEmployer": "Employer or authorised representative",
     "signOfficer": "Employment Facilitation Officer",
-    "signSupervisor": "Supervisor reviewing the requisition"
+    "signSupervisor": "Supervisor reviewing the requisition",
+    "tab": "Labour requisitions"
   },
   "readiness": {
     "title": "Worksite readiness",

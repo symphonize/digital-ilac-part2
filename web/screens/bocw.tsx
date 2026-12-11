@@ -19,7 +19,7 @@ import { Chip, Field, words } from "./ui";
 
 export const bocwLabels = async () => ((await getMessages()) as unknown as { bocw: Record<string, string> }).bocw;
 const page = (code: string, query = "") => `/${slugFor(code)}${query}`;
-const checkPages = () => ({ record: slugFor("S13"), application: slugFor("S45"), correct: slugFor("S44"), renew: slugFor("S46") });
+const checkPages = () => ({ record: slugFor("S10"), application: slugFor("S45"), correct: slugFor("S44"), renew: slugFor("S46") });
 const STATUS = ["pending", "returned", "approved", "rejected"];
 
 export async function BocwRegister({ user, query }: ScreenProps) {
